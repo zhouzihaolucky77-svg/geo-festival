@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>地理科创节 · 交互探究平台</title>
+<meta name="description" content="AI赋能·地理科技创新——可交互式的地理原理探究平台，涵盖地球运动、大气、水、地貌、区位与地理信息技术。" />
+<meta name="theme-color" content="#070b16" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="assets/css/style.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b1024'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%2322d3ee'/%3E%3Cellipse cx='32' cy='32' rx='27' ry='11' fill='none' stroke='%23f0a020' stroke-width='2.5'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <canvas id="bg-stars" aria-hidden="true"></canvas>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="topbar" id="topbar">
+    <a class="brand" href="#/" aria-label="返回首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="30" height="30">
+          <circle cx="24" cy="24" r="9" fill="currentColor" opacity=".95"/>
+          <ellipse cx="24" cy="24" rx="21" ry="8.5" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <b>地理科创节</b>
+        <small>交互探究平台</small>
+      </span>
+    </a>
+    <nav class="topnav" aria-label="主导航">
+      <a href="#/" data-nav="home">首页</a>
+      <a href="#/models" data-nav="models">全部模型</a>
+      <a href="#/about" data-nav="about">关于</a>
+    </nav>
+    <button class="nav-toggle" id="navToggle" aria-label="展开菜单" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </header>
+
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="site-footer">
+    <div class="foot-inner">
+      <div class="foot-l">
+        <b>地理科创节 · 交互探究平台</b>
+        <p>AI赋能 · 地理科技创新与创意模型制作 ｜ 小榄中学高一、高二地理备课组</p>
+      </div>
+      <div class="foot-r">
+        <p>全部为纯前端实现，零第三方依赖，可离线运行</p>
+        <p class="mono">v1.0 · 2026-2027学年</p>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/lib.js"></script>
+
+  <!-- 模型实现：每个模型一个文件，按板块分组 -->
+  <script src="assets/js/models/cosmos-solar.js"></script>
+  <script src="assets/js/models/cosmos-seasons.js"></script>
+  <script src="assets/js/models/cosmos-layers.js"></script>
+  <script src="assets/js/models/atmos-layers.js"></script>
+  <script src="assets/js/models/atmos-thermal.js"></script>
+  <script src="assets/js/models/atmos-cells.js"></script>
+  <script src="assets/js/models/atmos-currents.js"></script>
+  <script src="assets/js/models/litho-contour.js"></script>
+  <script src="assets/js/models/litho-karst.js"></script>
+  <script src="assets/js/models/litho-cycle.js"></script>
+  <script src="assets/js/models/human-location.js"></script>
+  <script src="assets/js/models/human-gis.js"></script>
+
+  <!-- 站点框架放最后，确保模型已注册 -->
+  <script src="assets/js/site.js"></script>
+</body>
+</html>
