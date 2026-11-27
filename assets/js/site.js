@@ -1,0 +1,479 @@
+/* =========================================================
+   地理科创节 · 站点框架
+   哈希路由 / 首页渲染 / 星空背景 / 导航
+   ========================================================= */
+(function (G) {
+  'use strict';
+  const U = G.util;
+
+  const app = document.getElementById('app');
+  const topbar = document.getElementById('topbar');
+  const navToggle = document.getElementById('navToggle');
+  const toastEl = document.getElementById('toast');
+
+  let activeModel = null;   // 当前挂载的模型实例
+
+  /* ---------------- 图标库（内联 SVG，无外部依赖） ---------------- */
+  const icon = (name, size = 24) => {
+    const paths = {
+      orbit: '<circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="9.5" opacity=".35"/><ellipse cx="12" cy="12" rx="11" ry="4.6" opacity=".85" transform="rotate(-24 12 12)"/>',
+      wind: '<path d="M3 8h10a3 3 0 1 0-3-3"/><path d="M3 12h14a3 3 0 1 1-3 3"/><path d="M3 16h7a2.5 2.5 0 1 1-2.5 2.5"/>',
+      mountain: '<path d="M2 19h20L14 7l-4 6-2-3z"/><circle cx="17.5" cy="6.5" r="1.6"/>',
+      grid: '<rect x="3" y="3" width="7.5" height="7.5" rx="1.4"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.4"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.4"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.4" opacity=".4"/>',
+      sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M19.1 4.9l-1.9 1.9M6.8 17.2l-1.9 1.9"/>',
+      earth: '<circle cx="12" cy="12" r="9.2" opacity=".4"/><path d="M3.4 10.5c2.6.6 4-.8 6.1-.4 2.3.4 2 2.6 3.6 3.3 1.8.8 3.6-.4 5.1.6"/><path d="M8.6 3.6c-.5 2 .8 2.8 1.7 3.4 1 .6 1.1 2 .2 2.7"/>',
+      layers: '<path d="M12 3l9 4.8-9 4.8-9-4.8z"/><path d="M3 12.2l9 4.8 9-4.8" opacity=".6"/><path d="M3 16.6l9 4.8 9-4.8" opacity=".32"/>',
+      wave: '<path d="M2 9c2.5-2.4 5-2.4 7.5 0s5 2.4 7.5 0 5-2.4 5 0"/><path d="M2 15c2.5-2.4 5-2.4 7.5 0s5 2.4 7.5 0 5-2.4 5 0" opacity=".45"/>',
+      contour: '<path d="M4 18c2-6 5-9 8-9s6 3 8 9" opacity=".4"/><path d="M7 18c1.6-4.2 3.6-6.3 5-6.3s3.4 2.1 5 6.3" opacity=".65"/><path d="M10 18c.8-2.4 1.9-3.6 2-3.6s1.2 1.2 2 3.6"/>',
+      karst: '<path d="M2 20h4.5c0-4 1.2-6 3-6s3 2 3 6H21"/><path d="M12.5 14c2.4-1 3.4-3.4 3-6.4-.3-2.6-1.6-4.6-3.2-4.6-1.7 0-3 2-3 4.4" opacity=".55"/><circle cx="7.5" cy="9" r="1.2" opacity=".7"/>',
+      rock: '<path d="M12 2.8l7.6 4.4v8.8L12 20.4 4.4 16V7.2z" opacity=".35"/><path d="M12 8.2l3.6 2v4L12 16.2l-3.6-2v-4z"/>',
+      pin: '<path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/>',
+      globe: '<circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4" ry="9.2" opacity=".5"/><path d="M2.8 12h18.4M4.6 6.6h14.8M4.6 17.4h14.8" opacity=".45"/>',
+      arrow: '<path d="M5 12h13M13 6l6 6-6 6"/>',
+      back: '<path d="M19 12H6M11 18l-6-6 6-6"/>',
+      bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .8 1.6v.5h5.4v-.5c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3z"/>',
+      clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>'
+    };
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor"
+      stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[name] || paths.globe}</svg>`;
+  };
+  G.icon = icon;
+
+  /* ---------------- Toast ---------------- */
+  let toastTimer = 0;
+  const toast = (msg, ms = 2200) => {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+  };
+  G.toast = toast;
+
+  /* ---------------- 滚动顶栏 ---------------- */
+  const onScroll = () => topbar.classList.toggle('scrolled', window.scrollY > 12);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  /* ---------------- 移动端菜单 ---------------- */
+  navToggle.addEventListener('click', () => {
+    const open = navToggle.getAttribute('aria-expanded') !== 'true';
+    navToggle.setAttribute('aria-expanded', String(open));
+    document.querySelector('.topnav').classList.toggle('open', open);
+  });
+
+  /* ---------------- 星空背景 ---------------- */
+  (function stars() {
+    const cv = document.getElementById('bg-stars');
+    const ctx = cv.getContext('2d');
+    let w = 0, h = 0, dpr = 1;
+    let dots = [], shoot = null, raf = 0;
+
+    const build = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth; h = window.innerHeight;
+      cv.width = w * dpr; cv.height = h * dpr;
+      cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.min(220, Math.round((w * h) / 9000));
+      const rnd = U.seedRandom(77);
+      dots = [];
+      for (let i = 0; i < n; i++) {
+        dots.push({
+          x: rnd() * w, y: rnd() * h,
+          r: 0.4 + rnd() * 1.2,
+          a: 0.15 + rnd() * 0.55,
+          sp: 0.3 + rnd() * 1.4,
+          ph: rnd() * U.TAU,
+          hue: rnd() > 0.82 ? '#9ad8ff' : (rnd() > 0.6 ? '#ffe6b8' : '#ffffff')
+        });
+      }
+    };
+
+    const frame = (t) => {
+      ctx.clearRect(0, 0, w, h);
+      for (const d of dots) {
+        const tw = 0.55 + 0.45 * Math.sin(t * 0.0012 * d.sp + d.ph);
+        ctx.globalAlpha = d.a * tw;
+        ctx.fillStyle = d.hue;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, U.TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 偶尔的流星
+      if (!shoot && Math.random() < 0.0035) {
+        shoot = { x: Math.random() * w * 0.8, y: Math.random() * h * 0.4, vx: 5 + Math.random() * 4, vy: 2.4 + Math.random() * 1.6, life: 1 };
+      }
+      if (shoot) {
+        const g = ctx.createLinearGradient(shoot.x, shoot.y, shoot.x - shoot.vx * 14, shoot.y - shoot.vy * 14);
+        g.addColorStop(0, `rgba(190,235,255,${0.85 * shoot.life})`);
+        g.addColorStop(1, 'rgba(190,235,255,0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(shoot.x, shoot.y);
+        ctx.lineTo(shoot.x - shoot.vx * 14, shoot.y - shoot.vy * 14);
+        ctx.stroke();
+        shoot.x += shoot.vx; shoot.y += shoot.vy; shoot.life -= 0.012;
+        if (shoot.life <= 0 || shoot.x > w + 60 || shoot.y > h + 60) shoot = null;
+      }
+      raf = requestAnimationFrame(frame);
+    };
+
+    let rt = 0;
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 160); });
+    build();
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) raf = requestAnimationFrame(frame);
+    else {
+      // 静态星空
+      frame(0); cancelAnimationFrame(raf);
+    }
+  })();
+
+  /* ---------------- 卡片 ---------------- */
+  const card = (m) => {
+    const cat = G.categories.find((c) => c.key === m.cat) || G.categories[0];
+    const a = document.createElement('a');
+    a.className = 'card';
+    a.href = `#/model/${m.id}`;
+    a.style.setProperty('--accent', m.accent);
+    a.innerHTML = `
+      <div class="card-top">
+        <span class="card-icon">${icon(cat.icon, 24)}</span>
+        <span class="card-time">${m.minutes} 分钟</span>
+      </div>
+      <span class="tag">${m.tag}</span>
+      <h3>${m.title}</h3>
+      <p>${m.desc}</p>
+      <span class="card-foot">开始探究 ${icon('arrow', 15)}</span>`;
+    a.addEventListener('pointermove', (e) => {
+      const r = a.getBoundingClientRect();
+      a.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      a.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+    return a;
+  };
+
+  /* ---------------- 页面：首页 ---------------- */
+  const renderHome = () => {
+    const sec = document.createElement('div');
+    sec.className = 'wrap';
+    const modelCount = G.models.length;
+    const catCount = G.categories.length;
+
+    sec.innerHTML = `
+      <section class="hero">
+        <span class="hero-badge">AI赋能 · 地理科技创新与创意模型制作</span>
+        <h1>把地理原理<br class="br-sm" /><span class="grad">变成可以动手的模型</span></h1>
+        <p class="lead">
+          ${modelCount} 个可交互的地理探究模型，覆盖地球运动、大气与水、地貌与岩石圈、人文与地理技术。
+          拖一拖、拉一拉，抽象的地理规律会自己"动"起来。
+        </p>
+        <div class="meta">
+          <span class="chip">适用 <b>高一 · 高二</b></span>
+          <span class="chip"><b>${catCount}</b> 大知识板块</span>
+          <span class="chip"><b>${modelCount}</b> 个交互模型</span>
+          <span class="chip">手机 / 平板 / 电脑通用</span>
+        </div>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#/models">进入模型库 ${icon('arrow', 17)}</a>
+          <a class="btn btn-ghost" href="#/model/seasons">先看一个例子</a>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>${modelCount}</b><span>交互模型</span></div>
+          <div class="stat"><b>${catCount}</b><span>知识板块</span></div>
+          <div class="stat"><b>0</b><span>第三方依赖</span></div>
+          <div class="stat"><b>100%</b><span>可离线运行</span></div>
+        </div>
+      </section>
+    `;
+
+    // 按板块分区
+    G.categories.forEach((c) => {
+      const head = document.createElement('div');
+      head.className = 'section-head';
+      head.innerHTML = `
+        <h2><span class="dot" style="color:${c.color};background:${c.color}"></span>${c.name}
+          <span style="font-size:13px;color:var(--text-3);font-weight:400;letter-spacing:.1em">${c.en}</span>
+        </h2>
+        <p class="sub">${c.desc}</p>`;
+      sec.append(head);
+
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      G.modelsByCat(c.key).forEach((m) => grid.append(card(m)));
+      sec.append(grid);
+    });
+
+    return sec;
+  };
+
+  /* ---------------- 页面：模型库 ---------------- */
+  const renderModels = () => {
+    const sec = document.createElement('div');
+    sec.className = 'wrap';
+    const head = document.createElement('div');
+    head.className = 'model-header';
+    head.innerHTML = `
+      <a class="backlink" href="#/">${icon('back', 16)} 返回首页</a>
+      <h1>全部交互模型</h1>
+      <p class="subtitle">按板块筛选，或直接打开任意一个模型开始探究。</p>`;
+    sec.append(head);
+
+    const filters = document.createElement('div');
+    filters.className = 'filters';
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+
+    const allCats = [{ key: 'all', name: '全部', color: '#22d3ee' }].concat(G.categories);
+    const render = (key) => {
+      grid.innerHTML = '';
+      G.models
+        .filter((m) => key === 'all' || m.cat === key)
+        .forEach((m) => grid.append(card(m)));
+    };
+
+    allCats.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.className = 'filter-btn' + (i === 0 ? ' active' : '');
+      b.type = 'button';
+      b.textContent = c.key === 'all' ? `全部 ${G.models.length}` : `${c.name} ${G.modelsByCat(c.key).length}`;
+      b.addEventListener('click', () => {
+        filters.querySelectorAll('.filter-btn').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        render(c.key);
+      });
+      filters.append(b);
+    });
+
+    render('all');
+    sec.append(filters, grid);
+    return sec;
+  };
+
+  /* ---------------- 页面：关于 ---------------- */
+  const renderAbout = () => {
+    const sec = document.createElement('div');
+    sec.className = 'wrap';
+    sec.innerHTML = `
+      <div class="model-header">
+        <a class="backlink" href="#/">${icon('back', 16)} 返回首页</a>
+        <h1>关于这个平台</h1>
+        <p class="subtitle">${G.site.subtitle}</p>
+      </div>
+      <div class="prose">
+        <h2>它是什么</h2>
+        <p>
+          这是一套面向高中地理教学的<strong>可交互式学习平台</strong>。每一个模型都对应课程标准中的一个核心概念，
+          并且把"只能看图记忆"的知识点，改造成"可以拖动参数、立刻看到结果"的模拟实验。
+        </p>
+        <p>
+          平台完全在浏览器中运行，<strong>不需要安装、不需要注册、不需要联网</strong>。
+          所有图形均由 Canvas 实时绘制，没有使用任何第三方库或外部图片，因此即使校园网络不稳定也能正常打开。
+        </p>
+
+        <div class="info-grid">
+          <div class="info-box">
+            <h4>技术实现</h4>
+            <p>原生 HTML / CSS / JavaScript，Canvas 2D 绘制，哈希路由，零依赖。</p>
+          </div>
+          <div class="info-box">
+            <h4>适配范围</h4>
+            <p>响应式布局，支持手机、平板、教室一体机与电脑浏览器。</p>
+          </div>
+          <div class="info-box">
+            <h4>知识覆盖</h4>
+            <p>地球运动、圈层结构、大气环流、洋流、等高线、喀斯特、岩石循环、区位与 GIS。</p>
+          </div>
+          <div class="info-box">
+            <h4>使用建议</h4>
+            <p>课堂演示时全屏打开；学生自学时按"说明 → 动手 → 读结论"三步走。</p>
+          </div>
+        </div>
+
+        <h2>怎么用</h2>
+        <ul>
+          <li>首页按四大板块浏览，点击任意卡片进入模型页。</li>
+          <li>每个模型页底部都有<strong>参数控制区</strong>：拖动滑块、切换按钮，画面会实时响应。</li>
+          <li>画布本身也支持操作：<span class="kbd">拖动</span> 旋转视角，<span class="kbd">点击</span> 选取对象。</li>
+          <li>右侧数据区会同步显示当前的计算结果，可以作为课堂记录使用。</li>
+          <li>页面底部提供<strong>知识点总结</strong>，把操作过程收束回地理原理。</li>
+        </ul>
+
+        <h2>设计意图</h2>
+        <p>
+          地理是一门"讲空间与过程"的学科，但黑板上很难表现"空气如何流动""等高线如何生成""岩石如何循环"。
+          这套平台试图用最小的技术复杂度，换取最大的直观性：
+          <strong>把过程拆成参数，把参数交给学生</strong>。
+        </p>
+        <p>
+          例如在"等高线与地形"中，学生拖动山峰高度，等高线会实时重算——
+          疏密与坡度的关系不再需要老师反复强调，而是自己看出来的。
+          在"区位因素分析"中，改变任何一个权重，最优区位都会移动，
+          学生自然理解"区位是权衡的结果，而不是背下来的结论"。
+        </p>
+
+        <h2>目录结构</h2>
+        <p>整个平台只有三个层级，便于迁移与二次修改：</p>
+        <ul>
+          <li><code>index.html</code> — 唯一入口页面</li>
+          <li><code>assets/css/style.css</code> — 全部样式</li>
+          <li><code>assets/js/data.js</code> — 模型清单与文案（改动这里即可增删模型）</li>
+          <li><code>assets/js/lib.js</code> — 公共工具：画布、数学、噪声、UI 组件</li>
+          <li><code>assets/js/models/*.js</code> — 每个模型一个文件，彼此独立</li>
+        </ul>
+
+        <h2>说明</h2>
+        <p>
+          本平台为 ${G.site.school} ${G.site.grade} 地理科创节参赛作品，主题为
+          "AI赋能 · 地理科技创新与创意模型制作"。
+          模型中的地理数据经过简化处理以突出原理，用于教学演示，不作为精确测量依据。
+        </p>
+      </div>`;
+    return sec;
+  };
+
+  /* ---------------- 页面：模型详情 ---------------- */
+  const renderModel = (id) => {
+    const m = G.modelById(id);
+    if (!m) return renderNotFound();
+    const cat = G.categories.find((c) => c.key === m.cat) || G.categories[0];
+    const impl = (G.models_impl || {})[id];
+
+    const sec = document.createElement('div');
+    sec.className = 'wrap';
+    const head = document.createElement('div');
+    head.className = 'model-header';
+    head.style.setProperty('--accent', m.accent);
+    head.innerHTML = `
+      <a class="backlink" href="#/models">${icon('back', 16)} 返回模型库</a>
+      <div class="model-title-row">
+        <span class="card-icon">${icon(cat.icon, 27)}</span>
+        <div>
+          <h1>${m.title}</h1>
+          <p class="subtitle">${m.subtitle}</p>
+        </div>
+      </div>
+      <p class="desc">${m.desc}</p>
+      <div class="model-tags">
+        <span class="chip">${cat.name}</span>
+        <span class="chip">${m.tag}</span>
+        <span class="chip">${icon('clock', 13)} ${m.minutes} 分钟</span>
+      </div>`;
+    sec.append(head);
+
+    const body = document.createElement('div');
+    body.className = 'model-body';
+    sec.append(body);
+
+    if (!impl) {
+      body.innerHTML = `<div class="stage"><div style="padding:60px 20px;text-align:center;color:var(--text-3)">
+        该模型正在建设中。</div></div>`;
+    } else {
+      try {
+        activeModel = impl(body, { m, accent: m.accent });
+      } catch (err) {
+        console.error('[model error]', id, err);
+        body.innerHTML = `<div class="stage"><div style="padding:50px 20px;text-align:center;color:#fb7185">
+          模型加载出错：${String(err.message || err)}</div></div>`;
+      }
+    }
+
+    // 知识点
+    const ins = document.createElement('div');
+    ins.className = 'insight';
+    ins.innerHTML = `
+      <span class="ic">${icon('bulb', 22)}</span>
+      <div><h4>核心结论</h4><p>${m.insight}</p></div>`;
+    sec.append(ins);
+
+    // 上下篇
+    const idx = G.models.findIndex((x) => x.id === id);
+    const prev = G.models[(idx - 1 + G.models.length) % G.models.length];
+    const next = G.models[(idx + 1) % G.models.length];
+    const pager = document.createElement('div');
+    pager.className = 'pager';
+    pager.innerHTML = `
+      <a href="#/model/${prev.id}"><span>← 上一个模型</span><b>${prev.title}</b></a>
+      <a class="next" href="#/model/${next.id}"><span>下一个模型 →</span><b>${next.title}</b></a>`;
+    sec.append(pager);
+
+    return sec;
+  };
+
+  const renderNotFound = () => {
+    const sec = document.createElement('div');
+    sec.className = 'wrap';
+    sec.innerHTML = `
+      <div class="model-header" style="text-align:center;padding:100px 0">
+        <h1 style="font-size:64px;margin-bottom:8px;opacity:.25">404</h1>
+        <p class="subtitle">这个页面不存在，可能是链接输错了。</p>
+        <div style="margin-top:24px"><a class="btn btn-primary" href="#/">回到首页</a></div>
+      </div>`;
+    return sec;
+  };
+
+  /* ---------------- 路由 ---------------- */
+  const destroyActive = () => {
+    if (activeModel) {
+      try { activeModel.destroy?.(); } catch (e) { console.warn(e); }
+      activeModel = null;
+    }
+  };
+
+  const setNav = (name) => {
+    document.querySelectorAll('[data-nav]').forEach((a) => {
+      a.classList.toggle('active', a.dataset.nav === name);
+      if (a.dataset.nav === name) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+  };
+
+  const route = () => {
+    destroyActive();
+    const hash = location.hash.replace(/^#\/?/, '');
+    const parts = hash.split('/').filter(Boolean);
+    let view;
+    let navName = 'home';
+
+    if (parts.length === 0 || parts[0] === '') {
+      view = renderHome();
+      navName = 'home';
+    } else if (parts[0] === 'models') {
+      view = renderModels();
+      navName = 'models';
+    } else if (parts[0] === 'about') {
+      view = renderAbout();
+      navName = 'about';
+    } else if (parts[0] === 'model' && parts[1]) {
+      view = renderModel(parts[1]);
+      navName = 'models';
+    } else {
+      view = renderNotFound();
+    }
+
+    app.replaceChildren(view);
+    setNav(navName);
+    document.querySelector('.topnav')?.classList.remove('open');
+    navToggle.setAttribute('aria-expanded', 'false');
+    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+
+    const m = parts[0] === 'model' ? G.modelById(parts[1]) : null;
+    document.title = m ? `${m.title} · ${G.site.title}` : `${G.site.title}`;
+  };
+
+  window.addEventListener('hashchange', route);
+
+  /* ---------------- 启动 ---------------- */
+  const boot = () => {
+    if (!location.hash) location.replace('#/');
+    route();
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  G.route = route;
+  G.toast = toast;
+})(window.GEO);
