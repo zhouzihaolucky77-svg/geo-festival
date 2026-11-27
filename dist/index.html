@@ -4,7 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>地理科创节 · 交互探究平台</title>
-<meta name="description" content="AI赋能·地理科技创新——可交互式的地理原理探究平台，涵盖地球运动、大气、水、地貌、区位与地理信息技术。" />
+<meta name="description" content="AI赋能·地理科技创新——中山市小榄中学（中山市外国语学校）地理科创节交互探究平台，涵盖地球运动、大气、水、地貌、区位与地理信息技术。" />
+<meta name="author" content="周子豪" />
 <meta name="theme-color" content="#070b16" />
 
 <style>
@@ -869,6 +870,220 @@ input[type="range"]::-moz-range-thumb {
 }
 
 
+/* ---------- 首页：学校与署名 ---------- */
+.hero-eyebrow {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 16px;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  letter-spacing: .05em;
+  color: rgba(196, 216, 246, .8);
+  font-weight: 500;
+}
+.eyebrow-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 12px rgba(240, 160, 32, .9);
+  flex: 0 0 auto;
+}
+
+.credit {
+  position: relative;
+  margin: clamp(26px, 4vh, 40px) auto 0;
+  max-width: 900px;
+  display: grid;
+  grid-template-columns: auto 1px 1fr;
+  align-items: center;
+  gap: clamp(16px, 3vw, 28px);
+  padding: 18px clamp(18px, 3vw, 28px);
+  border-radius: 16px;
+  border: 1px solid rgba(148, 180, 255, .22);
+  background:
+    linear-gradient(115deg, rgba(34, 211, 238, .08), rgba(240, 160, 32, .05) 52%, rgba(167, 139, 250, .07)),
+    rgba(11, 18, 34, .82);
+  box-shadow: 0 22px 50px -30px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .06);
+  text-align: left;
+  overflow: hidden;
+}
+.credit::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(34, 211, 238, .6), rgba(240, 160, 32, .5), transparent);
+}
+
+.credit-school { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.credit-emblem {
+  width: 40px; height: 40px;
+  flex: 0 0 auto;
+  display: grid; place-items: center;
+  border-radius: 11px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #04121c;
+  background: linear-gradient(140deg, #8ff3ff, #6ea8ff);
+  box-shadow: 0 8px 20px -8px rgba(34, 211, 238, .85);
+}
+.credit-school-text b {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.35;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+.credit-school-text small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-3);
+  letter-spacing: .02em;
+  line-height: 1.4;
+}
+
+.credit-rule {
+  width: 1px;
+  height: 40px;
+  background: linear-gradient(180deg, transparent, rgba(148, 180, 255, .34), transparent);
+}
+
+.credit-people {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 3.4vw, 38px);
+  flex-wrap: wrap;
+}
+.person { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.person .role {
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  color: var(--text-3);
+  line-height: 1.5;
+}
+.person b {
+  font-size: 15px;
+  font-weight: 700;
+  color: #e9efff;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.person.dev b {
+  position: relative;
+  font-size: 18px;
+  color: #ffffff;
+  letter-spacing: .02em;
+  padding-bottom: 8px;
+  text-shadow: 0 0 20px rgba(90, 200, 255, .55);
+}
+.person.dev b::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #7ff0ff, #5aa9ff 52%, #ffc86b);
+  box-shadow: 0 0 10px rgba(90, 200, 255, .55);
+}
+.person.dev .role { color: #9beefb; }
+.person small {
+  font-size: 11px;
+  color: rgba(150, 172, 210, .72);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .credit {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 16px 18px;
+  }
+  .credit-rule {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(148, 180, 255, .3), transparent);
+  }
+  .credit-people { justify-content: space-between; width: 100%; }
+  .credit-school-text b { font-size: 15px; }
+}
+@media (max-width: 520px) {
+  .credit-people { gap: 12px 14px; }
+  .person b { font-size: 14px; }
+  .person.dev b { font-size: 15.5px; }
+  .credit-school-text b { white-space: normal; }
+  .hero-eyebrow { font-size: 12px; text-align: left; align-items: flex-start; }
+}
+
+/* ---------- 关于页：创作团队 ---------- */
+.team {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+  margin: 20px 0 10px;
+}
+.team-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 20px 20px 18px;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: rgba(148, 180, 255, .035);
+  overflow: hidden;
+}
+.team-card.lead {
+  border-color: rgba(34, 211, 238, .38);
+  background: linear-gradient(150deg, rgba(34, 211, 238, .11), rgba(240, 160, 32, .05) 70%, rgba(167, 139, 250, .07));
+  box-shadow: 0 20px 48px -32px rgba(34, 211, 238, .75);
+}
+.team-card.lead::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(34, 211, 238, .7), rgba(240, 160, 32, .55), transparent);
+}
+.team-role {
+  font-size: 10.5px;
+  letter-spacing: .15em;
+  color: var(--text-3);
+}
+.team-card b {
+  font-size: 18px;
+  font-weight: 800;
+  color: #fff;
+  margin-top: 3px;
+  letter-spacing: .01em;
+}
+.team-card.lead b {
+  font-size: 22px;
+  background: linear-gradient(100deg, #93f4ff, #7aa8ff 52%, #ffd27a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.team-meta { font-size: 11.5px; color: rgba(160, 182, 216, .82); }
+.team-card p {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.68;
+  color: var(--text-2);
+}
+
+
+
+@media (max-width: 560px) {
+  .eyebrow-sub { display: none; }
+  .hero-eyebrow { font-size: 11.5px; letter-spacing: .02em; }
+}
+
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b1024'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%2322d3ee'/%3E%3Cellipse cx='32' cy='32' rx='27' ry='11' fill='none' stroke='%23f0a020' stroke-width='2.5'/%3E%3C/svg%3E" />
 </head>
@@ -905,7 +1120,8 @@ input[type="range"]::-moz-range-thumb {
     <div class="foot-inner">
       <div class="foot-l">
         <b>地理科创节 · 交互探究平台</b>
-        <p>AI赋能 · 地理科技创新与创意模型制作 ｜ 小榄中学高一、高二地理备课组</p>
+        <p>中山市小榄中学（中山市外国语学校）｜ 高一、高二地理备课组</p>
+        <p>网站开发者：周子豪（高一六班）　指导教师：周傲雪　AI 协作：DeepSeek</p>
       </div>
       <div class="foot-r">
         <p>全部为纯前端实现，零第三方依赖，可离线运行</p>
@@ -926,9 +1142,17 @@ window.GEO = window.GEO || {};
 window.GEO.site = {
   title: '地理科创节 · 交互探究平台',
   subtitle: 'AI赋能 · 地理科技创新与创意模型制作',
-  school: '小榄中学',
+  school: '中山市小榄中学',
+  schoolFull: '中山市小榄中学（中山市外国语学校）',
+  schoolShort: '小榄中学',
   grade: '高一 · 高二',
-  year: '2026-2027学年'
+  year: '2026-2027学年',
+  /* 作品署名 */
+  developer: '周子豪',
+  developerClass: '高一六班',
+  teacher: '周傲雪',
+  assistant: 'DeepSeek',
+  assistantNote: 'AI 编程协作'
 };
 
 /* 四大板块 —— 对应地理学科的知识结构 */
@@ -1110,6 +1334,7 @@ window.GEO.modelById = function (id) {
 window.GEO.modelsByCat = function (cat) {
   return (window.GEO.models || []).filter(function (m) { return m.cat === cat; });
 };
+
 
 </script>
   <script>
@@ -6865,6 +7090,9 @@ window.GEO = window.GEO || {};
 
     sec.innerHTML = `
       <section class="hero">
+        <p class="hero-eyebrow">
+          <span class="eyebrow-dot"></span><span>${G.site.school}<span class="eyebrow-sub">（中山市外国语学校）</span> · ${G.site.year} 地理科创节</span>
+        </p>
         <span class="hero-badge">AI赋能 · 地理科技创新与创意模型制作</span>
         <h1>把地理原理<br class="br-sm" /><span class="grad">变成可以动手的模型</span></h1>
         <p class="lead">
@@ -6886,6 +7114,34 @@ window.GEO = window.GEO || {};
           <div class="stat"><b>${catCount}</b><span>知识板块</span></div>
           <div class="stat"><b>0</b><span>第三方依赖</span></div>
           <div class="stat"><b>100%</b><span>可离线运行</span></div>
+        </div>
+
+        <div class="credit" aria-label="作品署名">
+          <div class="credit-school">
+            <span class="credit-emblem" aria-hidden="true">榄</span>
+            <div class="credit-school-text">
+              <b>${G.site.school}</b>
+              <small>（中山市外国语学校）</small>
+            </div>
+          </div>
+          <i class="credit-rule" aria-hidden="true"></i>
+          <div class="credit-people">
+            <div class="person dev">
+              <span class="role">网站开发者</span>
+              <b>${G.site.developer}</b>
+              <small>${G.site.developerClass}</small>
+            </div>
+            <div class="person">
+              <span class="role">指导教师</span>
+              <b>${G.site.teacher}</b>
+              <small>地理备课组</small>
+            </div>
+            <div class="person">
+              <span class="role">AI 协作</span>
+              <b>${G.site.assistant}</b>
+              <small>编程与调试</small>
+            </div>
+          </div>
         </div>
       </section>
     `;
@@ -7025,9 +7281,32 @@ window.GEO = window.GEO || {};
           <li><code>assets/js/models/*.js</code> — 每个模型一个文件，彼此独立</li>
         </ul>
 
+        <h2>创作团队</h2>
+        <div class="team">
+          <div class="team-card lead">
+            <span class="team-role">网站开发者 · 设计与实现</span>
+            <b>${G.site.developer}</b>
+            <span class="team-meta">${G.site.school} ${G.site.developerClass}</span>
+            <p>负责全部 12 个模型的知识点梳理、交互设计与学科内容校对，并完成页面搭建、
+              多设备测试与作品说明撰写。</p>
+          </div>
+          <div class="team-card">
+            <span class="team-role">指导教师</span>
+            <b>${G.site.teacher}</b>
+            <span class="team-meta">地理备课组</span>
+            <p>把关地理原理的科学性与表述准确性，指导选题方向与教学适用性。</p>
+          </div>
+          <div class="team-card">
+            <span class="team-role">AI 协作</span>
+            <b>${G.site.assistant}</b>
+            <span class="team-meta">${G.site.assistantNote}</span>
+            <p>参与代码生成与调试、配色与文案建议。所有学科内容均经开发者逐条核对后采用。</p>
+          </div>
+        </div>
+
         <h2>说明</h2>
         <p>
-          本平台为 ${G.site.school} ${G.site.grade} 地理科创节参赛作品，主题为
+          本平台为 ${G.site.schoolFull} ${G.site.grade} 地理科创节参赛作品，主题为
           "AI赋能 · 地理科技创新与创意模型制作"。
           模型中的地理数据经过简化处理以突出原理，用于教学演示，不作为精确测量依据。
         </p>
@@ -7178,6 +7457,7 @@ window.GEO = window.GEO || {};
   G.route = route;
   G.toast = toast;
 })(window.GEO);
+
 
 </script>
 </body>
