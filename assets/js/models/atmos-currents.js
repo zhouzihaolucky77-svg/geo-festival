@@ -1,0 +1,339 @@
+/* =========================================================
+   模型 07 · 世界洋流分布
+   简化世界地图 + 流动粒子 + 寒暖流性质
+   ========================================================= */
+(function (G) {
+  'use strict';
+  const U = G.util;
+
+  /* 简化大陆轮廓（经度, 纬度），刻意粗化，只求辨识 */
+  const LAND = [
+    // 北美洲
+    [[-168, 65], [-156, 71], [-135, 70], [-110, 72], [-90, 73], [-78, 70], [-64, 61],
+     [-56, 50], [-66, 44], [-76, 36], [-81, 26], [-97, 26], [-105, 21], [-114, 29],
+     [-124, 40], [-130, 52], [-145, 60], [-168, 65]],
+    // 中美洲
+    [[-97, 16], [-88, 15], [-83, 9], [-77, 8], [-83, 15], [-92, 18], [-97, 16]],
+    // 南美洲
+    [[-78, 8], [-66, 11], [-52, 9], [-44, 2], [-35, -6], [-39, -16], [-48, -25],
+     [-58, -36], [-62, -44], [-68, -54], [-74, -50], [-73, -40], [-71, -20], [-79, -6], [-78, 8]],
+    // 非洲
+    [[-17, 15], [-16, 21], [-10, 27], [0, 32], [10, 37], [20, 33], [32, 31], [35, 24],
+     [40, 15], [43, 11], [51, 11], [47, 4], [42, -2], [40, -12], [35, -22], [32, -29],
+     [24, -34], [18, -34], [13, -23], [9, -10], [5, 2], [-4, 5], [-13, 9], [-17, 15]],
+    // 欧洲
+    [[-10, 37], [-9, 43], [-2, 47], [2, 51], [7, 54], [10, 58], [18, 62], [26, 66],
+     [30, 70], [22, 70], [12, 65], [5, 59], [-1, 55], [-5, 50], [-10, 44], [-10, 37]],
+    // 亚洲
+    [[30, 70], [50, 72], [70, 74], [95, 77], [120, 75], [145, 72], [170, 68], [178, 64],
+     [165, 60], [155, 56], [143, 50], [140, 44], [130, 38], [122, 30], [115, 22],
+     [108, 14], [103, 4], [99, 10], [95, 18], [90, 22], [88, 20], [80, 8], [73, 18],
+     [64, 24], [57, 26], [52, 34], [46, 40], [40, 41], [36, 36], [30, 40], [30, 70]],
+    // 澳大利亚
+    [[113, -22], [122, -18], [130, -12], [142, -11], [147, -19], [153, -28], [150, -38],
+     [140, -38], [130, -32], [118, -34], [113, -22]],
+    // 南极洲
+    [[-180, -72], [-120, -73], [-60, -68], [0, -72], [60, -69], [120, -72], [180, -72],
+     [180, -90], [-180, -90]]
+  ];
+
+  /* 主要洋流：路径点（经,纬）+ 性质 */
+  const CURRENTS = [
+    // 太平洋
+    { name: '北赤道暖流', type: 'warm', path: [[-100, 10], [-140, 8], [-180, 10], [140, 12]] },
+    { name: '日本暖流（黑潮）', type: 'warm', path: [[135, 20], [140, 28], [145, 35], [150, 40]] },
+    { name: '北太平洋暖流', type: 'warm', path: [[150, 40], [180, 42], [-160, 45], [-135, 42]] },
+    { name: '加利福尼亚寒流', type: 'cold', path: [[-128, 42], [-125, 32], [-120, 22], [-110, 14]] },
+    { name: '南赤道暖流', type: 'warm', path: [[-90, -5], [-140, -4], [180, -5], [150, -3]] },
+    { name: '东澳大利亚暖流', type: 'warm', path: [[155, -18], [153, -28], [150, -38]] },
+    { name: '秘鲁寒流', type: 'cold', path: [[-78, -38], [-80, -25], [-85, -12], [-92, -5]] },
+    { name: '西风漂流（南极）', type: 'cold', path: [[-180, -48], [-120, -50], [-60, -52], [0, -50], [60, -50], [120, -48], [180, -48]] },
+    // 大西洋
+    { name: '大西洋北赤道暖流', type: 'warm', path: [[-20, 12], [-40, 10], [-60, 12]] },
+    { name: '墨西哥湾暖流', type: 'warm', path: [[-85, 24], [-78, 30], [-72, 36], [-62, 40]] },
+    { name: '北大西洋暖流', type: 'warm', path: [[-62, 40], [-45, 48], [-20, 55], [0, 60]] },
+    { name: '加那利寒流', type: 'cold', path: [[-12, 40], [-16, 30], [-20, 20], [-20, 13]] },
+    { name: '南赤道暖流（大西洋）', type: 'warm', path: [[-30, -3], [-10, -1], [5, -1]] },
+    { name: '巴西暖流', type: 'warm', path: [[-35, -10], [-40, -20], [-48, -30]] },
+    { name: '本格拉寒流', type: 'cold', path: [[15, -30], [12, -20], [10, -10], [8, -2]] },
+    // 印度洋
+    { name: '南赤道暖流（印度洋）', type: 'warm', path: [[40, -10], [60, -8], [80, -6], [100, -8]] },
+    { name: '莫桑比克/厄加勒斯暖流', type: 'warm', path: [[42, -12], [40, -22], [35, -33]] },
+    { name: '西澳大利亚寒流', type: 'cold', path: [[112, -34], [110, -25], [107, -15]] }
+  ];
+
+  const WARM = '#ff7a59', COLD = '#5cc8ff';
+
+  G.models_impl = G.models_impl || {};
+
+  G.models_impl['ocean-currents'] = function (root, ctxInfo) {
+    const accent = ctxInfo.accent;
+    const { box, shell } = U.stageShell(root, {
+      accent,
+      hint: '点击洋流查看名称与性质 · 拖动地图平移',
+      hintRight: '简化世界地图'
+    });
+
+    let showLabels = true;
+    let showWarm = true, showCold = true;
+    let speed = 1;
+    let selected = -1;
+    let hover = -1;
+    let particles = [];
+    let pan = 0;
+    let dragging = false;
+    let lastT = 0;
+
+    const P = (lon, lat, w, h, ox) => {
+      const x = ((lon + 180) / 360) * w + ox;
+      const y = ((90 - lat) / 180) * h;
+      return { x, y };
+    };
+
+    // 初始化粒子
+    CURRENTS.forEach((cur, ci) => {
+      const per = Math.max(3, Math.round(cur.path.length * 2.2));
+      particles[ci] = Array.from({ length: per }, (_, i) => ({ t: i / per, off: Math.random() * 6 - 3 }));
+    });
+
+    const draw = (c, w, h, t) => {
+      const dt = lastT ? Math.min(0.05, t - lastT) : 0.016;
+      lastT = t;
+
+      c.clearRect(0, 0, w, h);
+      // 海洋底色
+      const og = c.createLinearGradient(0, 0, 0, h);
+      og.addColorStop(0, '#0a1b30');
+      og.addColorStop(0.5, '#0b2038');
+      og.addColorStop(1, '#0a1b30');
+      c.fillStyle = og;
+      c.fillRect(0, 0, w, h);
+
+      const mapW = w * 1.0;
+      const mapH = h * 0.86;
+      const oy = h * 0.07;
+      const ox = pan;
+
+      // 经纬网
+      c.save();
+      c.strokeStyle = 'rgba(120,160,210,.10)';
+      c.lineWidth = 1;
+      for (let lon = -180; lon <= 180; lon += 30) {
+        const p0 = P(lon, 90, mapW, mapH, ox), p1 = P(lon, -90, mapW, mapH, ox);
+        c.beginPath(); c.moveTo(p0.x, oy + p0.y); c.lineTo(p1.x, oy + p1.y); c.stroke();
+      }
+      for (let lat = -60; lat <= 60; lat += 30) {
+        const p0 = P(-180, lat, mapW, mapH, ox), p1 = P(180, lat, mapW, mapH, ox);
+        c.beginPath(); c.moveTo(p0.x, oy + p0.y); c.lineTo(p1.x, oy + p1.y); c.stroke();
+      }
+      // 赤道
+      const e0 = P(-180, 0, mapW, mapH, ox), e1 = P(180, 0, mapW, mapH, ox);
+      U.line(c, e0.x, oy + e0.y, e1.x, oy + e1.y, 'rgba(255,180,120,.18)', 1.2, [5, 6]);
+      c.restore();
+
+      // 陆地
+      for (const poly of LAND) {
+        c.beginPath();
+        poly.forEach(([lon, lat], i) => {
+          const p = P(lon, lat, mapW, mapH, ox);
+          if (i === 0) c.moveTo(p.x, oy + p.y); else c.lineTo(p.x, oy + p.y);
+        });
+        c.closePath();
+        c.fillStyle = 'rgba(46,62,58,.92)';
+        c.fill();
+        c.strokeStyle = 'rgba(120,170,150,.35)';
+        c.lineWidth = 1;
+        c.stroke();
+      }
+
+      // 赤道文字
+      U.text(c, '赤道', e1.x - 30, oy + e0.y - 8, { size: 8.5, color: 'rgba(255,190,140,.5)' });
+
+      // 洋流
+      for (let ci = 0; ci < CURRENTS.length; ci++) {
+        const cur = CURRENTS[ci];
+        const isWarm = cur.type === 'warm';
+        if (isWarm ? !showWarm : !showCold) continue;
+        const base = isWarm ? WARM : COLD;
+        const isSel = selected === ci;
+        const isHov = hover === ci;
+
+        // 路径
+        const pts = cur.path.map(([lon, lat]) => {
+          const p = P(lon, lat, mapW, mapH, ox);
+          return { x: p.x, y: oy + p.y };
+        });
+
+        c.save();
+        c.strokeStyle = U.rgba(base, isSel ? 0.85 : isHov ? 0.6 : 0.3);
+        c.lineWidth = isSel ? 3 : isHov ? 2.2 : 1.4;
+        if (isSel) { c.shadowColor = base; c.shadowBlur = 12; }
+        U.smoothLine(c, pts, U.rgba(base, isSel ? 0.85 : isHov ? 0.6 : 0.28), isSel ? 3 : 1.4);
+        c.restore();
+
+        // 粒子
+        for (const pt of particles[ci]) {
+          pt.t = (pt.t + dt * 0.075 * speed * (isSel ? 1.5 : 1)) % 1;
+          const seg = pt.t * (pts.length - 1);
+          const i0 = Math.floor(seg);
+          const frac = seg - i0;
+          const a = pts[i0], b = pts[Math.min(pts.length - 1, i0 + 1)];
+          const x = U.lerp(a.x, b.x, frac);
+          const y = U.lerp(a.y, b.y, frac) + pt.off;
+          const ang = Math.atan2(b.y - a.y, b.x - a.x);
+          c.save();
+          c.translate(x, y);
+          c.rotate(ang);
+          c.fillStyle = U.rgba(base, isSel ? 1 : 0.8);
+          if (isSel) { c.shadowColor = base; c.shadowBlur = 8; }
+          c.beginPath();
+          c.moveTo(4.2, 0); c.lineTo(-2.6, 2.4); c.lineTo(-2.6, -2.4);
+          c.closePath();
+          c.fill();
+          c.restore();
+        }
+
+        // 标签
+        if (showLabels && (isSel || isHov || CURRENTS.length <= 20)) {
+          const mid = pts[Math.floor(pts.length / 2)];
+          const alpha = isSel ? 1 : isHov ? 0.9 : 0.55;
+          U.text(c, cur.name, mid.x, mid.y - 9, {
+            size: isSel ? 10.5 : 9, align: 'center', weight: isSel ? 700 : 500,
+            color: U.rgba(base, alpha), shadow: 4
+          });
+        }
+      }
+
+      /* ---- 图例 ---- */
+      const lx = 14, ly = h - 52;
+      c.save();
+      U.roundRect(c, lx, ly, 150, 42, 9);
+      c.fillStyle = 'rgba(10,18,34,.82)';
+      c.fill();
+      c.strokeStyle = 'rgba(140,175,220,.2)';
+      c.stroke();
+      c.restore();
+      U.line(c, lx + 12, ly + 14, lx + 30, ly + 14, WARM, 2.6);
+      U.text(c, '暖流（增温增湿）', lx + 36, ly + 14, { size: 9.5, color: 'rgba(255,180,150,.95)' });
+      U.line(c, lx + 12, ly + 30, lx + 30, ly + 30, COLD, 2.6);
+      U.text(c, '寒流（降温减湿）', lx + 36, ly + 30, { size: 9.5, color: 'rgba(150,215,255,.95)' });
+
+      // 选中信息
+      if (selected >= 0) {
+        const cur = CURRENTS[selected];
+        const isWarm = cur.type === 'warm';
+        const txt = isWarm
+          ? '暖流：水温高于流经海区，使沿岸气温升高、降水增多'
+          : '寒流：水温低于流经海区，使沿岸气温降低、降水减少';
+        const bw = Math.min(w - 28, 330);
+        c.save();
+        U.roundRect(c, w - bw - 14, h - 62, bw, 52, 10);
+        c.fillStyle = 'rgba(10,18,34,.9)';
+        c.fill();
+        c.strokeStyle = U.rgba(isWarm ? WARM : COLD, 0.45);
+        c.stroke();
+        c.restore();
+        U.text(c, cur.name, w - bw - 14 + 14, h - 62 + 17, {
+          size: 11.5, weight: 700, color: isWarm ? '#ffb49a' : '#9fdcff'
+        });
+        U.text(c, txt, w - bw - 14 + 14, h - 62 + 36, { size: 9, color: 'rgba(180,200,232,.85)' });
+      }
+
+      // 顶部标题
+      U.text(c, '世界主要洋流（简化）', 16, 20, { size: 11.5, weight: 700, color: '#dbe9ff' });
+      U.text(c, '洋流规律：中低纬大洋环流呈「北顺南逆」，中高纬呈「逆时针」', 16, 37, {
+        size: 9.4, color: 'rgba(150,172,210,.7)'
+      });
+    };
+
+    /* ---- 命中检测 ---- */
+    const hitTest = (mx, my) => {
+      const w = stage.width, h = stage.height;
+      const mapW = w, mapH = h * 0.86, oy = h * 0.07;
+      let best = -1, bestD = 22;
+      for (let ci = 0; ci < CURRENTS.length; ci++) {
+        const cur = CURRENTS[ci];
+        const pts = cur.path.map(([lon, lat]) => {
+          const p = P(lon, lat, mapW, mapH, pan);
+          return { x: p.x, y: oy + p.y };
+        });
+        for (let i = 0; i < pts.length - 1; i++) {
+          const seg = distToSeg(mx, my, pts[i], pts[i + 1]);
+          if (seg.d < bestD) { bestD = seg.d; best = ci; }
+        }
+      }
+      return best;
+    };
+
+    const distToSeg = (px, py, a, b) => {
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const L2 = dx * dx + dy * dy;
+      let t2 = L2 ? ((px - a.x) * dx + (py - a.y) * dy) / L2 : 0;
+      t2 = U.clamp(t2, 0, 1);
+      const x = a.x + t2 * dx, y = a.y + t2 * dy;
+      return { d: Math.hypot(px - x, py - y) };
+    };
+
+    const stage = U.stage(box, draw, {
+      pointer: true,
+      onPointer: (type, x, y, e, dx) => {
+        if (type === 'move') {
+          const hit = hitTest(x, y);
+          hover = hit;
+          box.style.cursor = hit >= 0 ? 'pointer' : 'grab';
+        } else if (type === 'down') {
+          const hit = hitTest(x, y);
+          if (hit >= 0) {
+            selected = hit;
+            if (window.GEO.toast) window.GEO.toast(CURRENTS[hit].name + (CURRENTS[hit].type === 'warm' ? '（暖流）' : '（寒流）'));
+          } else {
+            dragging = true;
+          }
+        } else if (type === 'drag' && dragging) {
+          pan = U.clamp(pan + dx, -stage.width * 0.25, stage.width * 0.25);
+        } else if (type === 'up') {
+          dragging = false;
+        } else if (type === 'leave') {
+          hover = -1;
+        }
+      }
+    });
+
+    /* ---- 控制区 ---- */
+    const ctrls = U.el('div', 'controls');
+    const sSpeed = U.slider({
+      label: '洋流流速', min: 0.2, max: 3, step: 0.1, value: 1,
+      format: (v) => v.toFixed(1) + ' ×', accent,
+      onInput: (v) => { speed = v; }
+    });
+    const tgWarm = U.toggle({ label: '显示暖流', value: true, accent, onChange: (v) => { showWarm = v; } });
+    const tgCold = U.toggle({ label: '显示寒流', value: true, accent, onChange: (v) => { showCold = v; } });
+    const tgLab = U.toggle({ label: '显示洋流名称', value: true, accent, onChange: (v) => { showLabels = v; } });
+    ctrls.append(sSpeed.el, tgWarm.el, tgCold.el, tgLab.el);
+    shell.append(ctrls);
+
+    const ro = U.readouts([
+      { key: 'warm', label: '暖流数量' },
+      { key: 'cold', label: '寒流数量' },
+      { key: 'sel', label: '当前选中' },
+      { key: 'rule', label: '环流规律' }
+    ]);
+    shell.append(ro.el);
+
+    const update = () => {
+      ro.set('warm', CURRENTS.filter((c) => c.type === 'warm').length + ' 条');
+      ro.set('cold', CURRENTS.filter((c) => c.type === 'cold').length + ' 条');
+      ro.set('sel', selected >= 0 ? CURRENTS[selected].name : '点击洋流选择');
+      ro.set('rule', '中低纬北顺南逆');
+    };
+    update();
+    const iv = setInterval(update, 400);
+
+    shell.append(U.el('div', 'model-note',
+      '判断寒暖流：从水温高的海区流向水温低的海区为暖流，反之为寒流。' +
+      '洋流对地理环境的影响：① 调节全球热量平衡 ② 影响沿岸气候（暖流增温增湿、寒流降温减湿）' +
+      '③ 影响渔场分布（寒暖流交汇、上升流处易形成大渔场）④ 影响航行 ⑤ 影响污染物扩散。'));
+
+    return { destroy() { clearInterval(iv); stage.destroy(); } };
+  };
+})(window.GEO);
