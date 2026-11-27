@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
    地理科创节 · 站点框架
    哈希路由 / 首页渲染 / 星空背景 / 导航
    ========================================================= */
@@ -164,6 +164,9 @@
 
     sec.innerHTML = `
       <section class="hero">
+        <p class="hero-eyebrow">
+          <span class="eyebrow-dot"></span><span>${G.site.school}<span class="eyebrow-sub">（中山市外国语学校）</span> · ${G.site.year} 地理科创节</span>
+        </p>
         <span class="hero-badge">AI赋能 · 地理科技创新与创意模型制作</span>
         <h1>把地理原理<br class="br-sm" /><span class="grad">变成可以动手的模型</span></h1>
         <p class="lead">
@@ -185,6 +188,34 @@
           <div class="stat"><b>${catCount}</b><span>知识板块</span></div>
           <div class="stat"><b>0</b><span>第三方依赖</span></div>
           <div class="stat"><b>100%</b><span>可离线运行</span></div>
+        </div>
+
+        <div class="credit" aria-label="作品署名">
+          <div class="credit-school">
+            <span class="credit-emblem" aria-hidden="true">榄</span>
+            <div class="credit-school-text">
+              <b>${G.site.school}</b>
+              <small>（中山市外国语学校）</small>
+            </div>
+          </div>
+          <i class="credit-rule" aria-hidden="true"></i>
+          <div class="credit-people">
+            <div class="person dev">
+              <span class="role">网站开发者</span>
+              <b>${G.site.developer}</b>
+              <small>${G.site.developerClass}</small>
+            </div>
+            <div class="person">
+              <span class="role">指导教师</span>
+              <b>${G.site.teacher}</b>
+              <small>地理备课组</small>
+            </div>
+            <div class="person">
+              <span class="role">AI 协作</span>
+              <b>${G.site.assistant}</b>
+              <small>编程与调试</small>
+            </div>
+          </div>
         </div>
       </section>
     `;
@@ -324,9 +355,32 @@
           <li><code>assets/js/models/*.js</code> — 每个模型一个文件，彼此独立</li>
         </ul>
 
+        <h2>创作团队</h2>
+        <div class="team">
+          <div class="team-card lead">
+            <span class="team-role">网站开发者 · 设计与实现</span>
+            <b>${G.site.developer}</b>
+            <span class="team-meta">${G.site.school} ${G.site.developerClass}</span>
+            <p>负责全部 12 个模型的知识点梳理、交互设计与学科内容校对，并完成页面搭建、
+              多设备测试与作品说明撰写。</p>
+          </div>
+          <div class="team-card">
+            <span class="team-role">指导教师</span>
+            <b>${G.site.teacher}</b>
+            <span class="team-meta">地理备课组</span>
+            <p>把关地理原理的科学性与表述准确性，指导选题方向与教学适用性。</p>
+          </div>
+          <div class="team-card">
+            <span class="team-role">AI 协作</span>
+            <b>${G.site.assistant}</b>
+            <span class="team-meta">${G.site.assistantNote}</span>
+            <p>参与代码生成与调试、配色与文案建议。所有学科内容均经开发者逐条核对后采用。</p>
+          </div>
+        </div>
+
         <h2>说明</h2>
         <p>
-          本平台为 ${G.site.school} ${G.site.grade} 地理科创节参赛作品，主题为
+          本平台为 ${G.site.schoolFull} ${G.site.grade} 地理科创节参赛作品，主题为
           "AI赋能 · 地理科技创新与创意模型制作"。
           模型中的地理数据经过简化处理以突出原理，用于教学演示，不作为精确测量依据。
         </p>
@@ -477,3 +531,4 @@
   G.route = route;
   G.toast = toast;
 })(window.GEO);
+
