@@ -7,9 +7,17 @@ window.GEO = window.GEO || {};
 window.GEO.site = {
   title: '地理科创节 · 交互探究平台',
   subtitle: 'AI赋能 · 地理科技创新与创意模型制作',
-  school: '小榄中学',
+  school: '中山市小榄中学',
+  schoolFull: '中山市小榄中学（中山市外国语学校）',
+  schoolShort: '小榄中学',
   grade: '高一 · 高二',
-  year: '2026-2027学年'
+  year: '2026-2027学年',
+  /* 作品署名 */
+  developer: '周子豪',
+  developerClass: '高一六班',
+  teacher: '周傲雪',
+  assistant: 'DeepSeek',
+  assistantNote: 'AI 编程协作'
 };
 
 /* 四大板块 —— 对应地理学科的知识结构 */
@@ -191,3 +199,4 @@ window.GEO.modelById = function (id) {
 window.GEO.modelsByCat = function (cat) {
   return (window.GEO.models || []).filter(function (m) { return m.cat === cat; });
 };
+
