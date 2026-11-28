@@ -12,7 +12,7 @@
     { name: '地球', en: 'Earth', a: 1.0, P: 1.0, r: 6371, color: '#4aa3e0', ring: false, moons: 1, temp: '15 ℃', note: '目前已知唯一存在生命的行星' },
     { name: '火星', en: 'Mars', a: 1.524, P: 1.881, r: 3390, color: '#d9704a', ring: false, moons: 2, temp: '-63 ℃', note: '有稀薄大气与极冠，表面多氧化铁' },
     { name: '木星', en: 'Jupiter', a: 5.203, P: 11.86, r: 69911, color: '#d9a066', ring: false, moons: 95, temp: '-110 ℃', note: '质量最大的行星，大红斑是巨型风暴' },
-    { name: '土星', en: 'Saturn', a: 9.537, P: 29.46, r: 58232, color: '#e3cf9a', ring: true, moons: 146, temp: '-140 ℃', note: '光环由冰粒与岩石碎块组成' },
+    { name: '土星', en: 'Saturn', a: 9.537, P: 29.46, r: 58232, color: '#e3cf9a', ring: true, sizeK: 0.90, moons: 146, temp: '-140 ℃', note: '光环由冰粒与岩石碎块组成' },
     { name: '天王星', en: 'Uranus', a: 19.19, P: 84.01, r: 25362, color: '#8fd8dc', ring: false, moons: 28, temp: '-195 ℃', note: '自转轴几乎躺倒，四季极端' },
     { name: '海王星', en: 'Neptune', a: 30.07, P: 164.8, r: 24622, color: '#5878d8', ring: false, moons: 16, temp: '-200 ℃', note: '风速可达 2000 km/h，太阳系最强风' }
   ];
@@ -78,7 +78,7 @@
     const { box, shell } = U.stageShell(root, {
       accent,
       hint: '拖动旋转视角 · 滚轮/双指缩放',
-      hintRight: '天体大小与距离未按真实比例'
+      hintRight: '天体大小为示意 · 距离可切换'
     });
 
     let rot = -0.42;        // 视角旋转
@@ -87,6 +87,7 @@
     let speed = 1;          // 时间倍速
     let showOrbit = true;
     let showLabel = true;
+    let distReal = false;
     let follow = -1;        // 跟随行星序号
     let elapsed = 0;        // 模拟时间（年）
     let selected = 2;
@@ -94,10 +95,15 @@
     /* ---- 布局：阳光在中心 ---- */
     const AU_LOG_BASE = 46; // 对数映射系数
 
-    const orbitRadius = (a, R) => {
-      // 对数映射，让内行星可见、外行星不被挤出
-      const t = Math.log10(1 + a * 2.6) / Math.log10(1 + 30.07 * 2.6);
-      return R * (0.16 + 0.84 * t);
+    // 距离比例：0 = 紧凑（平方根压缩）  1 = 真实（线性比例）
+    const orbitRadius = (a, R, mode = 0) => {
+      if (mode >= 1) {
+        // 真实比例：按 AU 线性排布，直观呈现外太阳系有多空旷
+        return R * (0.08 + 0.92 * (a / 30.07));
+      }
+      // 平方根压缩：保留内行星可见性，同时拉开外行星间距
+      const t = Math.sqrt(a / 30.07);
+      return R * (0.13 + 0.87 * t);
     };
 
     const project = (x, y, z, w, h, cam) => {
@@ -148,7 +154,7 @@
       // 计算所有行星位置
       const pos = PLANETS.map((p, i) => {
         const ang = (elapsed / p.P) * U.TAU + i * 1.7;
-        const r = orbitRadius(p.a, R);
+        const r = orbitRadius(p.a, R, distReal ? 1 : 0);
         return { p, i, ang, r, x: Math.cos(ang) * r, y: Math.sin(ang) * r, z: 0 };
       });
 
@@ -203,7 +209,7 @@
       const minR = 2.2;
       for (const o of sorted) {
         const pr = project(o.x, o.y, 0, w, h, camBase);
-        const trueR = Math.pow(o.p.r / 6371, 0.42) * Math.min(w, h) * 0.019;
+        const trueR = Math.pow(o.p.r / 6371, 0.42) * (o.p.sizeK || 1) * Math.min(w, h) * 0.019;
         const rr = Math.max(minR, trueR * pr.scale);
 
         // 朝向太阳的方向 + 自转相位
@@ -271,8 +277,8 @@
       // 右上角：视角与缩放
       {
         const deg = Math.round(Math.abs(tilt) * 180 / Math.PI);
-        const txt = `视角 ${deg}° · ${Math.round(zoom * 100)}%`;
-        const tw = 124;
+        const txt = `视角 ${deg}° · ${Math.round(zoom * 100)}% · ${distReal ? '真实距离' : '紧凑'}`;
+        const tw = 176;
         c.save();
         U.roundRect(c, w - tw - 16, 44, tw, 20, 6);
         c.fillStyle = 'rgba(8,16,30,.72)';
@@ -362,7 +368,7 @@
       for (let i = 0; i < PLANETS.length; i++) {
         const p = PLANETS[i];
         const ang = (elapsed / p.P) * U.TAU + i * 1.7;
-        const r = orbitRadius(p.a, R);
+        const r = orbitRadius(p.a, R, distReal ? 1 : 0);
         const q = project(Math.cos(ang) * r, Math.sin(ang) * r, 0, w, h, camBase);
         const rr = Math.max(2.2, Math.pow(p.r / 6371, 0.38) * Math.min(w, h) * 0.0125 * q.scale);
         if (Math.hypot(mx - q.x, my - q.y) < Math.max(14, rr + 9)) return i;
@@ -422,7 +428,12 @@
     vrow.append(resetView, topView, sideView);
     viewRow.append(vrow);
 
-    ctrls.append(sp.el, sZoom.el, viewRow, sel.el, tgOrbit.el, tgLabel.el);
+    const tgDist = U.toggle({
+      label: '真实距离比例', value: false, accent,
+      onChange: (v) => { distReal = v; }
+    });
+
+    ctrls.append(sp.el, sZoom.el, viewRow, sel.el, tgOrbit.el, tgLabel.el, tgDist.el);
     shell.append(ctrls);
 
     const ro = U.readouts([
@@ -458,6 +469,7 @@
     };
   };
 })(window.GEO);
+
 
 
 
