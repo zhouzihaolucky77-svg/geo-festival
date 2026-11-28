@@ -385,7 +385,18 @@
   };
 
   T.wheelZoom = (state, box, min = 1.4, max = 9) => {
+    // 只有在按住 Ctrl/⌘ 时才缩放；否则让页面正常滚动，
+    // 避免鼠标停在画布上时整个网页滚不动
     box.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey && !e.metaKey) {
+        // 画布外层是 overflow:hidden，浏览器不会把滚轮传给页面，
+        // 这里手动滚，保证鼠标停在画布上也能正常翻页
+        const d = e.deltaMode === 1 ? e.deltaY * 16
+                : e.deltaMode === 2 ? e.deltaY * window.innerHeight
+                : e.deltaY;
+        window.scrollBy(0, d);
+        return;
+      }
       e.preventDefault();
       state.dist = U.clamp(state.dist * (e.deltaY > 0 ? 1.08 : 0.92), min, max);
     }, { passive: false });
