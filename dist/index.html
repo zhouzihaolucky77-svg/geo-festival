@@ -1286,6 +1286,261 @@ input[type="range"]::-moz-range-thumb {
 
 
 </style>
+<style>
+/* =========================================================
+   署名详情弹窗 & 可点击署名卡
+   ========================================================= */
+
+/* ---------- 署名卡：可点击 ---------- */
+.credit-school,
+.person {
+  font-family: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 6px 10px;
+  margin: -6px -10px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background .2s, transform .2s, box-shadow .25s;
+  position: relative;
+  color: inherit;
+}
+.credit-school { display: flex; align-items: center; gap: 12px; }
+.person { display: flex; flex-direction: column; gap: 1px; }
+
+.credit-school:hover,
+.person:hover {
+  background: rgba(148, 190, 255, .09);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px -14px rgba(90, 190, 255, .8);
+}
+.credit-school:focus-visible,
+.person:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.credit-school:active,
+.person:active { transform: translateY(0) scale(.985); }
+
+/* 开发者卡片高亮 */
+.person.dev:hover {
+  background: linear-gradient(120deg, rgba(34, 211, 238, .14), rgba(240, 160, 32, .08));
+}
+
+/* 展开箭头 */
+.credit-more {
+  margin-left: 4px;
+  font-size: 16px;
+  line-height: 1;
+  color: rgba(140, 200, 240, .55);
+  transition: transform .2s, color .2s;
+}
+.credit-school:hover .credit-more {
+  transform: translateX(2px);
+  color: var(--cyan);
+}
+
+/* 提示文字 */
+.credit-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: rgba(140, 168, 210, .55);
+}
+
+/* ---------- 弹窗 ---------- */
+body.modal-open { overflow: hidden; }
+
+.pm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  opacity: 0;
+  transition: opacity .22s ease;
+}
+.pm-overlay.on { opacity: 1; }
+
+.pm-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 7, 14, .72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.pm-card {
+  position: relative;
+  width: min(540px, 100%);
+  max-height: min(86vh, 720px);
+  overflow-y: auto;
+  padding: 26px 26px 22px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--pc) 40%, transparent);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, var(--pc) 10%, transparent), rgba(8, 14, 26, .97) 55%),
+    rgba(8, 14, 26, .97);
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .95),
+              0 0 0 1px rgba(255, 255, 255, .03) inset;
+  transform: translateY(14px) scale(.97);
+  opacity: 0;
+  transition: transform .26s cubic-bezier(.2, .8, .3, 1), opacity .22s;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 180, 230, .35) transparent;
+}
+.pm-overlay.on .pm-card { transform: none; opacity: 1; }
+.pm-card::-webkit-scrollbar { width: 6px; }
+.pm-card::-webkit-scrollbar-thumb { background: rgba(140, 180, 230, .3); border-radius: 3px; }
+
+/* HUD 四角 */
+.pm-corner {
+  position: absolute;
+  width: 16px; height: 16px;
+  border-color: color-mix(in srgb, var(--pc) 60%, transparent);
+  border-style: solid;
+  border-width: 0;
+  pointer-events: none;
+}
+.pm-corner.tl { top: 10px; left: 10px; border-top-width: 1.5px; border-left-width: 1.5px; border-top-left-radius: 4px; }
+.pm-corner.tr { top: 10px; right: 10px; border-top-width: 1.5px; border-right-width: 1.5px; border-top-right-radius: 4px; }
+.pm-corner.bl { bottom: 10px; left: 10px; border-bottom-width: 1.5px; border-left-width: 1.5px; border-bottom-left-radius: 4px; }
+.pm-corner.br { bottom: 10px; right: 10px; border-bottom-width: 1.5px; border-right-width: 1.5px; border-bottom-right-radius: 4px; }
+
+.pm-close {
+  position: absolute;
+  top: 14px; right: 14px;
+  width: 32px; height: 32px;
+  display: grid; place-items: center;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 180, 255, .18);
+  background: rgba(148, 180, 255, .06);
+  color: var(--text-2);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all .18s;
+  z-index: 2;
+}
+.pm-close:hover {
+  color: #fff;
+  border-color: rgba(148, 180, 255, .45);
+  background: rgba(148, 180, 255, .14);
+}
+
+.pm-head { display: flex; align-items: center; gap: 16px; padding-right: 34px; }
+.pm-badge {
+  width: 54px; height: 54px;
+  flex: 0 0 auto;
+  display: grid; place-items: center;
+  border-radius: 15px;
+  font-size: 24px;
+  font-weight: 800;
+  color: #04121c;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--pc) 80%, white), var(--pc));
+  box-shadow: 0 12px 30px -12px color-mix(in srgb, var(--pc) 80%, black);
+}
+.pm-head-text h3 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: .01em;
+  color: #fff;
+}
+.pm-role {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pm-tag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--pc) 85%, white);
+  background: color-mix(in srgb, var(--pc) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pc) 34%, transparent);
+}
+
+.pm-lead {
+  margin: 18px 0 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 2px solid color-mix(in srgb, var(--pc) 70%, transparent);
+  background: rgba(148, 180, 255, .045);
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(215, 230, 250, .95);
+}
+
+.pm-rows {
+  display: grid;
+  gap: 1px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(148, 180, 255, .09);
+  margin-bottom: 16px;
+}
+.pm-row {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 12px;
+  padding: 9px 13px;
+  background: rgba(9, 15, 28, .96);
+  font-size: 12.8px;
+}
+.pm-row span { color: var(--text-3); }
+.pm-row b { color: #e5eefc; font-weight: 600; line-height: 1.6; }
+
+.pm-points {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.pm-points li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.72;
+  color: var(--text-2);
+}
+.pm-points li::before {
+  content: "";
+  position: absolute;
+  left: 3px; top: 9px;
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--pc);
+  box-shadow: 0 0 8px var(--pc);
+}
+
+.pm-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.pm-chips span {
+  font-size: 11.5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  color: rgba(190, 215, 245, .9);
+  background: rgba(148, 180, 255, .07);
+  border: 1px solid rgba(148, 180, 255, .14);
+}
+
+@media (max-width: 560px) {
+  .pm-card { padding: 22px 18px 18px; max-height: 88vh; }
+  .pm-head-text h3 { font-size: 19px; }
+  .pm-badge { width: 46px; height: 46px; font-size: 20px; border-radius: 13px; }
+  .pm-row { grid-template-columns: 72px 1fr; font-size: 12px; padding: 8px 11px; }
+  .pm-lead { font-size: 13px; }
+  .credit-hint { font-size: 10.5px; }
+}
+
+</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b1024'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%2322d3ee'/%3E%3Cellipse cx='32' cy='32' rx='27' ry='11' fill='none' stroke='%23f0a020' stroke-width='2.5'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -1354,6 +1609,89 @@ window.GEO.site = {
   teacher: '周傲雪',
   assistant: 'DeepSeek',
   assistantNote: 'AI 编程协作'
+};
+
+/* 署名详情：点击首页署名条展开 */
+window.GEO.profiles = {
+  dev: {
+    key: 'dev',
+    name: '周子豪',
+    role: '网站开发者 · 设计与实现',
+    tag: '高一六班',
+    color: '#22d3ee',
+    lead: '把"看不见的地理过程"变成可以动手操作的模型。',
+    rows: [
+      ['班级', '高一六班'],
+      ['负责内容', '12 个模型的知识点梳理、交互设计与学科内容校对'],
+      ['技术实现', '页面搭建、Canvas 绘制、多设备测试与作品说明撰写'],
+      ['使用工具', 'HTML / CSS / JavaScript、Canvas 2D、AI 编程协作']
+    ],
+    points: [
+      '为每个模型挑选"值得让学生动手"的参数，例如日期、纬度、温差、权重、演化时间。',
+      '逐条核对模型中的概念表述与数值关系，确保与教材一致。',
+      '在电脑、平板、手机上实测，记录并修复画面与交互问题。'
+    ],
+    chips: ['地球运动', '大气环流', '地貌演化', '区位分析', 'GIS']
+  },
+  teacher: {
+    key: 'teacher',
+    name: '周傲雪',
+    role: '指导教师',
+    tag: '地理备课组',
+    color: '#f0a020',
+    lead: '把关地理原理的科学性，让模型"好看"也"讲对"。',
+    rows: [
+      ['所在单位', '中山市小榄中学 地理备课组'],
+      ['指导内容', '地理原理把关、表述准确性、选题方向与教学适用性'],
+      ['面向学段', '高一 · 高二']
+    ],
+    points: [
+      '审阅每个模型涉及的地理概念、成因链条与数据，纠正不严谨的表述。',
+      '指导选题范围，使作品贴合高中地理课程标准。',
+      '从课堂使用角度提出改进建议，例如调整参数范围与文字提示。'
+    ],
+    chips: ['学科把关', '教学设计', '课程标准']
+  },
+  ai: {
+    key: 'ai',
+    name: 'DeepSeek',
+    role: 'AI 协作',
+    tag: '编程与调试',
+    color: '#a78bfa',
+    lead: '承担代码实现与调试，学科判断始终由开发者与教师完成。',
+    rows: [
+      ['协作方式', 'AI 编程助手（对话式）'],
+      ['参与环节', '代码生成、问题排查、配色与文案建议'],
+      ['使用原则', '所有学科内容经开发者逐条核对后才采用']
+    ],
+    points: [
+      '生成各模型的绘制与交互代码骨架，由开发者实测后反馈问题。',
+      '根据"哪里不对"的描述定位原因，例如取色函数不兼容、风向箭头画反。',
+      '提供视觉方案与文案初稿，最终取舍由作者决定。'
+    ],
+    chips: ['代码生成', '调试', '文案建议']
+  },
+  school: {
+    key: 'school',
+    name: '中山市小榄中学',
+    role: '参赛学校',
+    tag: '（中山市外国语学校）',
+    color: '#4ade80',
+    lead: '一所以"学习对生活有用的地理"为理念的学校。',
+    rows: [
+      ['学校全称', '中山市小榄中学（中山市外国语学校）'],
+      ['本届活动', '2026-2027 学年 地理科创节'],
+      ['活动主题', 'AI赋能 · 地理科技创新与创意模型制作'],
+      ['组织单位', '高一、高二地理备课组'],
+      ['参赛类别', 'AI 数字创作类 · 交互式学习平台']
+    ],
+    points: [
+      '活动时间：2026 年 11 月 23 日 — 12 月 18 日。',
+      '参赛形式分为 AI 数字创作类与手工实物制作类，本作品属于前者。',
+      '活动鼓励运用 AI 工具完成创意构思、建模与编程，并记录人机协作过程。'
+    ],
+    chips: ['地理科创节', 'AI 数字创作', '高一 · 高二']
+  }
 };
 
 /* 四大板块 —— 对应地理学科的知识结构 */
@@ -7944,32 +8282,34 @@ window.GEO = window.GEO || {};
         </div>
 
         <div class="credit" aria-label="作品署名">
-          <div class="credit-school">
+          <button class="credit-school" type="button" data-profile="school" aria-label="查看学校信息">
             <span class="credit-emblem" aria-hidden="true">榄</span>
             <div class="credit-school-text">
               <b>${G.site.school}</b>
               <small>（中山市外国语学校）</small>
             </div>
-          </div>
+            <span class="credit-more" aria-hidden="true">›</span>
+          </button>
           <i class="credit-rule" aria-hidden="true"></i>
           <div class="credit-people">
-            <div class="person dev">
+            <button class="person dev" type="button" data-profile="dev" aria-label="查看开发者信息">
               <span class="role">网站开发者</span>
               <b>${G.site.developer}</b>
               <small>${G.site.developerClass}</small>
-            </div>
-            <div class="person">
+            </button>
+            <button class="person" type="button" data-profile="teacher" aria-label="查看指导教师信息">
               <span class="role">指导教师</span>
               <b>${G.site.teacher}</b>
               <small>地理备课组</small>
-            </div>
-            <div class="person">
+            </button>
+            <button class="person" type="button" data-profile="ai" aria-label="查看 AI 协作信息">
               <span class="role">AI 协作</span>
               <b>${G.site.assistant}</b>
               <small>编程与调试</small>
-            </div>
+            </button>
           </div>
         </div>
+        <p class="credit-hint">点击署名卡可查看详细信息</p>
       </section>
     `;
 
@@ -8281,14 +8621,82 @@ window.GEO = window.GEO || {};
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
+  /* ---------------- 署名详情弹窗 ---------------- */
+  let modalEl = null;
+
+  const closeProfile = () => {
+    if (!modalEl) return;
+    modalEl.classList.remove('on');
+    document.body.classList.remove('modal-open');
+    const el = modalEl;
+    modalEl = null;
+    setTimeout(() => el.remove(), 220);
+  };
+
+  const openProfile = (key) => {
+    const p = (G.profiles || {})[key];
+    if (!p) return;
+    closeProfile();
+    const initial = p.key === 'school' ? '榄' : p.name.slice(0, 1);
+
+    const el = U.el('div', 'pm-overlay');
+    el.innerHTML = `
+      <div class="pm-backdrop" data-close="1"></div>
+      <div class="pm-card" role="dialog" aria-modal="true" aria-label="${p.name}" style="--pc:${p.color}">
+        <span class="pm-corner tl"></span><span class="pm-corner tr"></span>
+        <span class="pm-corner bl"></span><span class="pm-corner br"></span>
+        <button class="pm-close" type="button" aria-label="关闭">✕</button>
+        <div class="pm-head">
+          <span class="pm-badge">${initial}</span>
+          <div class="pm-head-text">
+            <h3>${p.name}</h3>
+            <p class="pm-role">${p.role}<span class="pm-tag">${p.tag}</span></p>
+          </div>
+        </div>
+        <p class="pm-lead">${p.lead}</p>
+        <div class="pm-rows">
+          ${p.rows.map(([k, v]) => `<div class="pm-row"><span>${k}</span><b>${v}</b></div>`).join('')}
+        </div>
+        <ul class="pm-points">${p.points.map((t) => `<li>${t}</li>`).join('')}</ul>
+        <div class="pm-chips">${p.chips.map((t) => `<span>${t}</span>`).join('')}</div>
+      </div>`;
+    document.body.appendChild(el);
+    document.body.classList.add('modal-open');
+    modalEl = el;
+    requestAnimationFrame(() => el.classList.add('on'));
+
+    el.addEventListener('click', (e) => {
+      if (e.target.dataset.close === '1' || e.target.closest('.pm-close')) closeProfile();
+    });
+    el.querySelector('.pm-close').focus();
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') { closeProfile(); document.removeEventListener('keydown', onKey); }
+    };
+    document.addEventListener('keydown', onKey);
+  };
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-profile]');
+    if (el) {
+      e.preventDefault();
+      openProfile(el.getAttribute('data-profile'));
+    }
+  });
+
+  G.openProfile = openProfile;
+
   G.route = route;
   G.toast = toast;
 })(window.GEO);
 
 
+
+
 </script>
 </body>
 </html>
+
 
 
 
