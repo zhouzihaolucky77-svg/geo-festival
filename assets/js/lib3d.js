@@ -243,6 +243,131 @@
     return faces;
   };
 
+  /* ---------------- 基础几何体 ---------------- */
+  const basis = (dir) => {
+    const d = T.norm(dir);
+    const up = Math.abs(d.y) > 0.95 ? v3(1, 0, 0) : v3(0, 1, 0);
+    const u = T.norm(T.cross(up, d));
+    const w = T.cross(d, u);
+    return { d, u, w };
+  };
+
+  /** 圆柱（带端盖可选） */
+  T.cylinder = (a, b, r, seg, color, light, caps = false) => {
+    const faces = [];
+    const dir = T.sub(b, a);
+    const { u, w } = basis(dir);
+    const ring = (c) => {
+      const pts = [];
+      for (let i = 0; i < seg; i++) {
+        const t = (i / seg) * U.TAU;
+        pts.push(T.add(c, T.add(T.mul(u, Math.cos(t) * r), T.mul(w, Math.sin(t) * r))));
+      }
+      return pts;
+    };
+    const ra = ring(a), rb = ring(b);
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      const pts = [ra[i], ra[j], rb[j], rb[i]];
+      const c = v3(
+        (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4,
+        (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4,
+        (pts[0].z + pts[1].z + pts[2].z + pts[3].z) / 4
+      );
+      const nx = c.x - (a.x + b.x) / 2, ny = c.y - (a.y + b.y) / 2, nz = c.z - (a.z + b.z) / 2;
+      const normal = T.norm(v3(nx, ny, nz));
+      faces.push({ pts, color: T.shade(color, normal, light, 0.45, 0.75), normal, center: c });
+    }
+    if (caps) {
+      for (const [centre, ringPts, nSign] of [[a, ra, -1], [b, rb, 1]]) {
+        const n = T.mul(T.norm(dir), nSign);
+        faces.push({
+          pts: ringPts.slice(),
+          color: T.shade(color, n, light, 0.45, 0.75),
+          normal: n,
+          center: centre
+        });
+      }
+    }
+    return faces;
+  };
+
+  /** 圆锥（底面 a，尖端 b） */
+  T.cone = (a, b, r, seg, color, light) => {
+    const faces = [];
+    const dir = T.sub(b, a);
+    const { u, w } = basis(dir);
+    const ring = [];
+    for (let i = 0; i < seg; i++) {
+      const t = (i / seg) * U.TAU;
+      ring.push(T.add(a, T.add(T.mul(u, Math.cos(t) * r), T.mul(w, Math.sin(t) * r))));
+    }
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      const mid = v3(
+        (ring[i].x + ring[j].x + b.x) / 3,
+        (ring[i].y + ring[j].y + b.y) / 3,
+        (ring[i].z + ring[j].z + b.z) / 3
+      );
+      const ax = T.sub(ring[j], ring[i]);
+      const bx = T.sub(b, ring[i]);
+      const n = T.norm(T.cross(ax, bx));
+      faces.push({
+        pts: [ring[i], ring[j], b],
+        color: T.shade(color, n, light, 0.42, 0.8),
+        normal: n,
+        center: mid,
+        twoSided: true
+      });
+    }
+    // 底面
+    const n2 = T.mul(T.norm(dir), -1);
+    faces.push({
+      pts: ring.slice().reverse(),
+      color: T.shade(color, n2, light, 0.35, 0.6),
+      normal: n2,
+      center: a
+    });
+    return faces;
+  };
+
+  /**
+   * 三维箭头：杆 + 锥头
+   * @param {object} o { from, to, r, headLen, headR, color }
+   */
+  T.arrow3d = (o) => {
+    const from = o.from, to = o.to;
+    const color = o.color || '#8fd4ff';
+    const dir = T.sub(to, from);
+    const len = T.len(dir) || 1e-6;
+    const d = T.mul(dir, 1 / len);
+    const headLen = Math.min(o.headLen ?? len * 0.38, len * 0.9);
+    const r = o.r ?? len * 0.045;
+    const headR = o.headR ?? r * 2.3;
+    const joint = T.sub(to, T.mul(d, headLen));
+    const light = o.light || T.norm(v3(-0.4, 0.7, 0.6));
+    let faces = [];
+    if (len - headLen > 1e-4) faces = faces.concat(T.cylinder(from, joint, r, o.seg || 10, color, light));
+    faces = faces.concat(T.cone(joint, to, headR, o.seg || 12, color, light));
+    return faces;
+  };
+
+  /** 双面渲染支持：为面片补一个反向副本 */
+  T.twoSided = (faces) => {
+    const out = [];
+    for (const f of faces) {
+      out.push(f);
+      if (f.twoSided) {
+        out.push({
+          pts: f.pts.slice().reverse(),
+          color: f.color,
+          normal: T.mul(f.normal, -1),
+          center: f.center
+        });
+      }
+    }
+    return out;
+  };
   /* ---------------- 工具 ---------------- */
   /** 将 UI 拖拽转换为相机轨道 */
   T.orbitControls = (state, onPointer, box) => {
@@ -294,4 +419,5 @@
 
   G.td = T;
 })(window.GEO);
+
 
