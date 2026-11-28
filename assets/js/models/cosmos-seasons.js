@@ -22,6 +22,43 @@
 
   G.models_impl = G.models_impl || {};
 
+  /* 真实贴图：地球（NASA Blue Marble）与太阳（Solar System Scope） */
+  let earthImg = null, sunImg = null;
+  (function loadTex() {
+    const e = new Image();
+    e.onload = () => { earthImg = e; };
+    e.src = 'assets/img/earth-day.jpg';
+    const p = new Image();
+    p.onload = () => { sunImg = p; };
+    p.src = 'assets/img/planets.jpg';
+  })();
+
+  /** 把等经纬贴图裁成球体（spin: 0-1 自转相位） */
+  const drawTexturedSphere = (c, x, y, r, img, opt = {}) => {
+    const spin = opt.spin ?? 0.4;
+    const cell = opt.cell;              // 若为图集格号，按 4×3 网格切图
+    const COLS = 4;
+    c.save();
+    c.beginPath();
+    c.arc(x, y, r, 0, U.TAU);
+    c.clip();
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (cell != null) {
+      const cw = img.width / COLS, chh = img.height / 3;
+      sx = (cell % COLS) * cw;
+      sy = Math.floor(cell / COLS) * chh;
+      sw = cw; sh = chh;
+    }
+    const tw = r * 4, th = r * 2;
+    const ox = -(((spin % 1) + 1) % 1) * tw;
+    c.drawImage(img, sx, sy, sw, sh, x - r + ox, y - r, tw, th);
+    c.drawImage(img, sx, sy, sw, sh, x - r + ox + tw, y - r, tw, th);
+    c.restore();
+  };
+
+
   G.models_impl['seasons'] = function (root, ctxInfo) {
     const accent = ctxInfo.accent;
     const { box, shell } = U.stageShell(root, {
@@ -86,15 +123,37 @@
       const R = Math.min(lw * 0.36, narrow ? h * 0.24 : h * 0.33);
 
       // 太阳
-      const sg = c.createRadialGradient(cx, cy, 0, cx, cy, R * 0.55);
-      sg.addColorStop(0, 'rgba(255,226,150,.9)');
-      sg.addColorStop(0.3, 'rgba(255,180,60,.32)');
-      sg.addColorStop(1, 'rgba(255,150,40,0)');
+      const sunR = Math.max(7, R * 0.085);
+      // 外辉光
+      const sg = c.createRadialGradient(cx, cy, sunR * 0.6, cx, cy, R * 0.62);
+      sg.addColorStop(0, 'rgba(255,214,120,.55)');
+      sg.addColorStop(0.22, 'rgba(255,170,55,.24)');
+      sg.addColorStop(1, 'rgba(255,140,30,0)');
       c.fillStyle = sg;
-      c.beginPath(); c.arc(cx, cy, R * 0.55, 0, U.TAU); c.fill();
-      c.fillStyle = '#ffd766';
-      c.beginPath(); c.arc(cx, cy, Math.max(5, R * 0.075), 0, U.TAU); c.fill();
-      U.text(c, '太阳', cx, cy + Math.max(5, R * 0.075) + 13, { size: 10.5, align: 'center', color: 'rgba(255,214,120,.85)' });
+      c.beginPath(); c.arc(cx, cy, R * 0.62, 0, U.TAU); c.fill();
+
+      // 太阳本体（真实贴图）
+      if (sunImg) {
+        drawTexturedSphere(c, cx, cy, sunR, sunImg, { cell: 0, spin: 0.2 });
+        // 暖色叠加，保持炙热感
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        const ov = c.createRadialGradient(cx, cy, 0, cx, cy, sunR * 1.25);
+        ov.addColorStop(0, 'rgba(255,240,190,.42)');
+        ov.addColorStop(0.6, 'rgba(255,180,70,.18)');
+        ov.addColorStop(1, 'rgba(255,140,40,0)');
+        c.fillStyle = ov;
+        c.beginPath(); c.arc(cx, cy, sunR * 1.25, 0, U.TAU); c.fill();
+        c.restore();
+      } else {
+        const core = c.createRadialGradient(cx - sunR * 0.3, cy - sunR * 0.3, sunR * 0.1, cx, cy, sunR);
+        core.addColorStop(0, '#fffbe8');
+        core.addColorStop(0.5, '#ffd766');
+        core.addColorStop(1, '#ff9f2e');
+        c.fillStyle = core;
+        c.beginPath(); c.arc(cx, cy, sunR, 0, U.TAU); c.fill();
+      }
+      U.text(c, '太阳', cx, cy + sunR + 13, { size: 10.5, align: 'center', color: 'rgba(255,214,120,.85)' });
 
       // 公转轨道（地球轨迹）
       const steps = 180;
@@ -232,23 +291,46 @@
       const ax = Math.cos(angNorth), ay = Math.sin(angNorth);
       const fs = compact ? 0.8 : 1;
 
-      // 球体
-      const g = c.createRadialGradient(cx - R * 0.35, cy - R * 0.3, R * 0.05, cx, cy, R);
-      g.addColorStop(0, '#2b5f86');
-      g.addColorStop(0.72, '#16344f');
-      g.addColorStop(1, '#0a1a2c');
-      c.fillStyle = g;
-      c.beginPath(); c.arc(cx, cy, R, 0, U.TAU); c.fill();
+      // 球体：真实地表贴图
+      if (earthImg) {
+        drawTexturedSphere(c, cx, cy, R, earthImg, { spin: (d / 365.24) * 0.55 + 0.18 });
+      } else {
+        const g = c.createRadialGradient(cx - R * 0.35, cy - R * 0.3, R * 0.05, cx, cy, R);
+        g.addColorStop(0, '#2b5f86');
+        g.addColorStop(0.72, '#16344f');
+        g.addColorStop(1, '#0a1a2c');
+        c.fillStyle = g;
+        c.beginPath(); c.arc(cx, cy, R, 0, U.TAU); c.fill();
+      }
 
-      // 受光面（右半 + 极区修正）：用裁剪绘制
+      // 昼夜：太阳在右侧，左半球为夜
       c.save();
       c.beginPath(); c.arc(cx, cy, R, 0, U.TAU); c.clip();
-      const lit = c.createLinearGradient(cx - R, cy, cx + R, cy);
-      lit.addColorStop(0, 'rgba(120,190,255,0)');
-      lit.addColorStop(0.45, 'rgba(140,205,255,.12)');
-      lit.addColorStop(1, 'rgba(190,230,255,.34)');
-      c.fillStyle = lit;
+      const night = c.createLinearGradient(cx - R, cy, cx + R, cy);
+      night.addColorStop(0, 'rgba(2,5,12,.90)');
+      night.addColorStop(0.35, 'rgba(3,8,18,.66)');
+      night.addColorStop(0.48, 'rgba(6,14,26,.26)');
+      night.addColorStop(0.58, 'rgba(10,22,38,0)');
+      night.addColorStop(0.85, 'rgba(255,248,225,.06)');
+      night.addColorStop(1, 'rgba(255,246,215,.16)');
+      c.fillStyle = night;
       c.fillRect(cx - R, cy - R, R * 2, R * 2);
+      c.restore();
+
+      // 球面边缘暗化 + 大气薄边
+      c.save();
+      c.beginPath(); c.arc(cx, cy, R, 0, U.TAU); c.clip();
+      const limb = c.createRadialGradient(cx, cy, R * 0.66, cx, cy, R * 1.02);
+      limb.addColorStop(0, 'rgba(0,0,0,0)');
+      limb.addColorStop(0.72, 'rgba(0,6,14,.10)');
+      limb.addColorStop(1, 'rgba(0,4,10,.55)');
+      c.fillStyle = limb;
+      c.fillRect(cx - R, cy - R, R * 2, R * 2);
+      c.restore();
+      c.save();
+      c.strokeStyle = 'rgba(120,200,255,.22)';
+      c.lineWidth = 1.4;
+      c.beginPath(); c.arc(cx, cy, R, 0, U.TAU); c.stroke();
       c.restore();
 
       // 晨昏线（垂直于太阳方向的直线）
@@ -610,5 +692,8 @@
     };
   };
 })(window.GEO);
+
+
+
 
 
