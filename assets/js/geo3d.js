@@ -40,6 +40,11 @@
      [180, -90], [-180, -90]]
   ];
 
+  // 优先使用真实海岸线数据（Natural Earth），否则退化为手绘轮廓
+  E._land = (G.landData && G.landData.length)
+    ? G.landData.map((r) => r.map(([x, y]) => [x / 100, y / 100]))
+    : LAND;
+
   /** 点是否在陆地上（奇数射线法 + 极点特判 + 网格缓存） */
   const cache = new Map();
   E.isLand = (lat, lon) => {
@@ -382,6 +387,8 @@
 
   G.earth = E;
 })(window.GEO);
+
+
 
 
 
