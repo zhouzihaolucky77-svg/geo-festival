@@ -240,6 +240,24 @@
         U.text(c, '点击另一条环流可切换', 28, h - 23, { size: 8.5, color: 'rgba(140,168,210,.6)' });
       }
 
+      // 视角状态
+      {
+        const label = autoSpin ? '视角：自动旋转' : '视角：手动';
+        const col = autoSpin ? 'rgba(140,200,240,.75)' : accent;
+        const tw = label.length * 11.5;
+        c.save();
+        U.roundRect(c, w - tw - 26, 14, tw + 16, 20, 6);
+        c.fillStyle = 'rgba(8,16,30,.7)';
+        c.fill();
+        c.strokeStyle = U.rgba(autoSpin ? '#8fd4ff' : accent, 0.35);
+        c.lineWidth = 1;
+        c.stroke();
+        c.restore();
+        U.text(c, label, w - 18, 24, {
+          size: 9.2, align: 'right', color: col, weight: 600, family: 'ui-monospace, monospace'
+        });
+      }
+
       U.text(c, '拖动旋转 · 滚轮缩放', w - 16, h - 14, {
         size: 9, align: 'right', color: 'rgba(140,168,210,.55)'
       });
@@ -275,6 +293,7 @@
       }
     });
     T.wheelZoom(cam, box, 1.9, 7);
+    window.__cam3d = cam;   // DEBUG
 
     /* ---- 控制区 ---- */
     const ctrls = U.el('div', 'controls');
@@ -345,6 +364,8 @@
     return { destroy() { stage.destroy(); } };
   };
 })(window.GEO);
+
+
 
 
 
