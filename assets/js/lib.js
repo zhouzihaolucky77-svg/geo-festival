@@ -214,6 +214,7 @@ window.GEO = window.GEO || {};
         return { x: e.clientX - r.left, y: e.clientY - r.top };
       };
       const onDown = (e) => {
+        if (e && e.pointerType === 'touch') return;
         down = true;
         host.classList.add('dragging');
         const p = pos(e);
@@ -228,6 +229,7 @@ window.GEO = window.GEO || {};
         if (e && e.cancelable) e.preventDefault?.();
       };
       const onMove = (e) => {
+        if (e && e.pointerType === 'touch') return;
         const p = pos(e);
         try {
           if (down) opts.onPointer?.('drag', p.x, p.y, e, p.x - lastX, p.y - lastY);
@@ -237,6 +239,7 @@ window.GEO = window.GEO || {};
         if (down && e && e.cancelable) e.preventDefault?.();
       };
       const onUp = (e) => {
+        if (e && e.pointerType === 'touch') return;
         if (!down) return;
         down = false;
         host.classList.remove('dragging');
@@ -257,6 +260,48 @@ window.GEO = window.GEO || {};
         [canvas, 'pointerup', onUp], [canvas, 'pointercancel', onUp],
         [canvas, 'pointerleave', onLeave]
       );
+    }
+
+    /* 触摸专用通道：始终绑定，主动阻止页面滚动抢占手势 */
+    if (opts.pointer) {
+      let touchId = null, tlx = 0, tly = 0;
+      const tpos = (t) => {
+        const r = canvas.getBoundingClientRect();
+        return { x: t.clientX - r.left, y: t.clientY - r.top };
+      };
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) { touchId = null; return; }
+        const t = e.touches[0];
+        touchId = t.identifier;
+        const p = tpos(t);
+        tlx = p.x; tly = p.y;
+        try { opts.onPointer?.('down', p.x, p.y, e); } catch (err) { console.warn(err); }
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (touchId === null) return;
+        let t = null;
+        for (let i = 0; i < e.touches.length; i++) {
+          if (e.touches[i].identifier === touchId) { t = e.touches[i]; break; }
+        }
+        if (!t) return;
+        const p = tpos(t);
+        try { opts.onPointer?.('drag', p.x, p.y, e, p.x - tlx, p.y - tly); } catch (err) { console.warn(err); }
+        tlx = p.x; tly = p.y;
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
+
+      const tEnd = (e) => {
+        if (touchId === null) return;
+        touchId = null;
+        try { opts.onPointer?.('up', tlx, tly, e); } catch (err) { console.warn(err); }
+      };
+      canvas.addEventListener('touchend', tEnd);
+      canvas.addEventListener('touchcancel', tEnd);
+
+      // 兜底：手势被系统打断时也要复位
+      window.addEventListener('blur', () => { if (touchId !== null) { touchId = null; } });
     }
 
     /* 兜底：部分内置浏览器（微信/QQ 等）不支持 PointerEvent，用鼠标+触摸事件 */
