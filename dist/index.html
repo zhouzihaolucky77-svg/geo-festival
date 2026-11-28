@@ -4261,15 +4261,20 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     /* ---- 布局：阳光在中心 ---- */
     const AU_LOG_BASE = 46; // 对数映射系数
 
-    // 距离比例：0 = 紧凑（平方根压缩）  1 = 真实（线性比例）
+    // 紧凑模式：每颗行星的轨道半径（相对 R），保证相邻间距 > 两者半径之和
+    const ORBIT_STOPS = {
+      0.387: 0.255, 0.723: 0.295, 1.0: 0.335, 1.524: 0.38,
+      5.203: 0.55, 9.537: 0.72, 19.19: 0.865, 30.07: 1.0
+    };
+    // 距离比例：0 = 紧凑（定点分布）  1 = 真实（线性比例）
     const orbitRadius = (a, R, mode = 0) => {
       if (mode >= 1) {
-        // 真实比例：按 AU 线性排布，直观呈现外太阳系有多空旷
-        return R * (0.08 + 0.92 * (a / 30.07));
+        return R * (0.17 + 0.83 * (a / 30.07));
       }
-      // 平方根压缩：保留内行星可见性，同时拉开外行星间距
+      const f = ORBIT_STOPS[a];
+      if (f != null) return R * f;
       const t = Math.sqrt(a / 30.07);
-      return R * (0.13 + 0.87 * t);
+      return R * (0.18 + 0.82 * t);
     };
 
     const project = (x, y, z, w, h, cam) => {
@@ -4346,7 +4351,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
       // 太阳
       const sun = project(0, 0, 0, w, h, camBase);
-      const sunR = Math.max(9, Math.min(w, h) * 0.030) * sun.scale;
+      const sunR = Math.max(11, Math.min(w, h) * 0.048) * sun.scale;
       const glow = c.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, sunR * 6.5);
       glow.addColorStop(0, 'rgba(255,226,150,.95)');
       glow.addColorStop(0.18, 'rgba(255,180,60,.55)');
@@ -4367,16 +4372,28 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       c.beginPath(); c.arc(sun.x, sun.y, sunR * 1.15, 0, U.TAU); c.fill();
       c.restore();
 
+      const placedLabels = [];
       if (showLabel) {
         U.text(c, '太阳', sun.x, sun.y + sunR + 13, { size: 11.5, color: 'rgba(255,214,120,.9)', align: 'center', weight: 600, shadow: 6 });
+        placedLabels.push({ x: sun.x - 16, y: sun.y + sunR + 1, w: 32, h: 18 });
       }
 
       // 行星
-      const minR = 2.2;
+      const minR = 2.8;
       for (const o of sorted) {
         const pr = project(o.x, o.y, 0, w, h, camBase);
-        const trueR = Math.pow(o.p.r / 6371, 0.42) * (o.p.sizeK || 1) * Math.min(w, h) * 0.019;
-        const rr = Math.max(minR, trueR * pr.scale);
+        const trueR = Math.pow(o.p.r / 6371, 0.32) * (o.p.sizeK || 1) * Math.min(w, h) * 0.0152;
+        // 与相邻轨道的间距约束：半径不超过间距的 46%，彻底避免穿模
+        const rHere = orbitRadius(o.p.a, R, distReal ? 1 : 0);
+        let gapMin = 1e9;
+        for (const q of PLANETS) {
+          if (q === o.p) continue;
+          const rq = orbitRadius(q.a, R, distReal ? 1 : 0);
+          const g = Math.abs(rq - rHere);
+          if (g > 0.5 && g < gapMin) gapMin = g;
+        }
+        const capR = gapMin < 1e8 ? gapMin * 0.46 : 1e9;
+        const rr = Math.min(Math.max(minR, trueR * pr.scale), Math.max(minR, capR));
 
         // 朝向太阳的方向 + 自转相位
         const sdx = sun.x - pr.x, sdy = sun.y - pr.y;
@@ -4409,7 +4426,25 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
         if (showLabel) {
           const fs = w < 560 ? 10 : 11.5;
-          const lx = pr.x, ly = pr.y + rr + 12;
+          // 标签沿"远离太阳"的方向放置，内行星自动散开
+          const dxs = pr.x - sun.x, dys = pr.y - sun.y;
+          const dl = Math.hypot(dxs, dys) || 1;
+          const off = rr + 15;
+          const lx = pr.x + (dxs / dl) * off;
+          const ly = pr.y + (dys / dl) * off + 4;
+          // 碰撞避让：估算文字框，和已放置的标签重叠则跳过
+          const tw2 = o.p.name.length * fs * 1.02;
+          const lbox = { x: lx - tw2 / 2, y: ly - fs, w: tw2, h: fs * 1.5 };
+          let clash = false;
+          for (const b of placedLabels) {
+            if (lbox.x < b.x + b.w && lbox.x + lbox.w > b.x &&
+                lbox.y < b.y + b.h && lbox.y + lbox.h > b.y) { clash = true; break; }
+          }
+          if (clash) {
+            placedLabels.push({ x: 0, y: 0, w: 0, h: 0, skipped: true });
+            return;
+          }
+          placedLabels.push(lbox);
           c.save();
           c.globalAlpha = 0.95;
           U.text(c, o.p.name, lx, ly, {
@@ -4453,6 +4488,11 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
         c.lineWidth = 1;
         c.stroke();
         c.restore();
+        if (distReal) {
+          U.text(c, '真实比例下内行星挤在太阳附近', w - 24, 72, {
+            size: 8.4, align: 'right', color: 'rgba(255,200,120,.75)'
+          });
+        }
         U.text(c, txt, w - 24, 54, {
           size: 9.2, align: 'right', color: 'rgba(170,215,250,.9)',
           weight: 600, family: 'ui-monospace, monospace'
