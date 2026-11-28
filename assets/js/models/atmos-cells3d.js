@@ -265,23 +265,31 @@
 
     /* ---- 交互 ---- */
     let dragging = false;
+    let moved = 0;
     const stage = U.stage(box, draw, {
       pointer: true,
       onPointer: (type, x, y, e, dx, dy) => {
         if (type === 'down') {
-          const hit = hits.find((q) => Math.hypot(x - q.x, y - q.y) < 30);
-          if (hit) {
-            selected = hit.id;
-            cellSeg.select(CELLS.findIndex((q) => q.id === hit.id));
-            if (G.toast) G.toast(CELLS.find((q) => q.id === hit.id).name);
-          }
           dragging = true;
+          moved = 0;
         } else if (type === 'drag' && dragging) {
+          moved += Math.abs(dx) + Math.abs(dy);
           cam.yaw -= dx * 0.0085;
           cam.pitch = U.clamp(cam.pitch + dy * 0.006, -1.25, 1.25);
           autoSpin = false;
-          tgSpin.set(false);
+          if (tgSpin && tgSpin.set) tgSpin.set(false);
         } else if (type === 'up') {
+          // 轻点（几乎没移动）才算选择，拖动一律只旋转
+          if (moved < 7) {
+            try {
+              const hit = hits.find((q) => Math.hypot(x - q.x, y - q.y) < 30);
+              if (hit) {
+                selected = hit.id;
+                cellSeg.select(CELLS.findIndex((q) => q.id === hit.id));
+                if (G.toast) G.toast(CELLS.find((q) => q.id === hit.id).name);
+              }
+            } catch (err) { console.warn(err); }
+          }
           dragging = false;
         } else if (type === 'move') {
           const hit = hits.find((q) => Math.hypot(x - q.x, y - q.y) < 30);
