@@ -100,7 +100,7 @@
 
       /* ---- 地球：烘焙贴图 + 逐像素采样 ---- */
       E.drawRealistic(c, cm, w, h, R, {
-        sample: wide ? 300 : 200,
+        sample: wide ? 460 : 290,
         time: t,
         clouds: showClouds,
         cloudWind: cloudSpeed
@@ -345,6 +345,7 @@
     return { destroy() { stage.destroy(); } };
   };
 })(window.GEO);
+
 
 
 
