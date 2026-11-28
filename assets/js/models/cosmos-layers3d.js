@@ -63,13 +63,13 @@
       hintRight: '3D 剖切 + 地震波'
     });
 
-    const cam = { yaw: U.rad(50), pitch: 0.20, dist: 2.85 };
+    const cam = { yaw: U.rad(18), pitch: 0.16, dist: 2.8 };
     const light = T.norm(T.v3(-0.5, 0.6, 0.72));
     let selected = 'mantle';
     let hover = null;
     let spin = true;
-    let cut = 62;
-    let cutStart = -20;
+    let cut = 90;
+    let cutStart = -45;
     let waveOn = false;
     let waveT = 0;
     let probeDepth = 1200;      // 深度指针
@@ -146,7 +146,7 @@
     const draw = (c, w, h, t) => {
       const dt = lastT ? Math.min(0.05, t - lastT) : 0.016;
       lastT = t;
-      if (spin) cam.yaw += dt * 0.08;
+      if (spin) cam.yaw += dt * 0.035;
 
       const wide = w > 780;
       const sceneW = wide ? w * 0.62 : w;
@@ -294,7 +294,7 @@
       // 6) 圈层标注
       LAYERS.forEach((L, li) => {
         const midR = ((L.r + (L.rIn || 0)) / 2) * 0.995;
-        const p = E.latLonToPoint(58 - li * 32, cutStart + cut * 0.5, midR);
+        const p = E.latLonToPoint(62 - li * 36, cutStart + 6, midR);
         const q = T.project(cm, p, w, h);
         if (!q.on) return;
         const isSel = selected === L.id;
@@ -519,7 +519,7 @@
       onInput: (v) => { probeDepth = v; }
     });
     const sCut = U.slider({
-      label: '剖切角度', min: 20, max: 120, step: 1, value: cut,
+      label: '剖切角度', min: 30, max: 140, step: 1, value: cut,
       format: (v) => v + '°', accent,
       onInput: (v) => { cut = v; }
     });
@@ -568,5 +568,9 @@
     return { destroy() { clearInterval(iv); stage.destroy(); } };
   };
 })(window.GEO);
+
+
+
+
 
 
