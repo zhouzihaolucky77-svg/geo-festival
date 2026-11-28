@@ -40,7 +40,7 @@
     const accent = ctxInfo.accent;
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
-      hint: '拖动旋转地球 · 滚轮缩放 · 点击环流圈切换',
+      hint: '拖动旋转地球 · Ctrl+滚轮缩放 · 点击环流圈切换',
       hintRight: '3D 实时光照'
     });
 
@@ -258,7 +258,7 @@
         });
       }
 
-      U.text(c, '拖动旋转 · 滚轮缩放', w - 16, h - 14, {
+      U.text(c, '拖动旋转 · Ctrl+滚轮缩放', w - 16, h - 14, {
         size: 9, align: 'right', color: 'rgba(140,168,210,.55)'
       });
     };
@@ -266,6 +266,7 @@
     /* ---- 交互 ---- */
     let dragging = false;
     let moved = 0;
+    let sTiltRef = null;
     const stage = U.stage(box, draw, {
       pointer: true,
       onPointer: (type, x, y, e, dx, dy) => {
@@ -274,10 +275,12 @@
           moved = 0;
         } else if (type === 'drag' && dragging) {
           moved += Math.abs(dx) + Math.abs(dy);
-          cam.yaw -= dx * 0.0085;
-          cam.pitch = U.clamp(cam.pitch + dy * 0.006, -1.25, 1.25);
+          cam.yaw -= dx * 0.0095;
+          cam.pitch = U.clamp(cam.pitch + dy * 0.0065, -1.25, 1.25);
           autoSpin = false;
           if (tgSpin && tgSpin.set) tgSpin.set(false);
+          // 同步滑块，防止之后拖动滑块把视角「拉回去」
+          if (sTiltRef && sTiltRef.set) sTiltRef.set(Math.round(U.deg(cam.pitch)));
         } else if (type === 'up') {
           // 轻点（几乎没移动）才算选择，拖动一律只旋转
           if (moved < 7) {
@@ -335,6 +338,7 @@
       format: (v) => v + '°', accent,
       onInput: (v) => { cam.pitch = U.rad(v); }
     });
+    sTiltRef = sTilt;
     const sCloud = U.slider({
       label: '云层移动速度', min: 0, max: 3, step: 0.1, value: 1,
       format: (v) => v.toFixed(1) + ' ×', accent,
@@ -345,6 +349,7 @@
     resetBtn.addEventListener('click', () => {
       cam.yaw = 0.9; cam.pitch = 0.26; cam.dist = 2.75;
       autoSpin = true; tgSpin.set(true);
+      if (sTiltRef && sTiltRef.set) sTiltRef.set(15);
       sTilt.set(15);
     });
     const rowReset = U.el('div', 'ctrl');
