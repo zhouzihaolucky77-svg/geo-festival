@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
    地理科创节 · 公共工具库
    画布自适应 / 动画循环 / 指针交互 / 数学 / 噪声 / 取色 / 组件
    全部无依赖，可直接在浏览器中运行
@@ -429,7 +429,39 @@ window.GEO = window.GEO || {};
     };
     input.addEventListener('input', () => { sync(); onInput?.(Number(input.value)); });
     sync();
-    el.append(lab, input);
+
+    // 精细调节：− / + 按钮（按住 Shift 时为 1/10 步长）
+    let row = null;
+    if (cfg.fine !== false) {
+      row = U.el('div', 'fine-row');
+      const mkBtn = (txt, dir) => {
+        const btn = U.el('button', 'fine-btn', txt);
+        btn.type = 'button';
+        let timer = 0;
+        const nudge = (e) => {
+          const d = (e && e.shiftKey ? step / 10 : step) * dir;
+          const nv = U.clamp(Number(input.value) + d, min, max);
+          input.value = nv;
+          sync();
+          onInput?.(nv);
+        };
+        const start = (e) => {
+          e.preventDefault();
+          nudge(e);
+          timer = setInterval(() => nudge(e), 90);
+        };
+        const stop = () => clearInterval(timer);
+        btn.addEventListener('pointerdown', start);
+        btn.addEventListener('pointerup', stop);
+        btn.addEventListener('pointerleave', stop);
+        btn.addEventListener('pointercancel', stop);
+        return btn;
+      };
+      row.append(mkBtn('−', -1), input, mkBtn('+', 1));
+      el.append(lab, row);
+    } else {
+      el.append(lab, input);
+    }
     if (hintEl) el.append(hintEl);
 
     return {
@@ -546,6 +578,10 @@ window.GEO = window.GEO || {};
 
     const box = U.el('div', 'canvas-box');
     if (cfg.aspect) box.style.aspectRatio = cfg.aspect;
+    // HUD 边框（四角括号 + 扫描线）
+    const hud = U.el('div', 'hud-frame');
+    hud.innerHTML = '<i class="hc tl"></i><i class="hc tr"></i><i class="hc bl"></i><i class="hc br"></i><span class="hud-scan"></span>';
+    box.append(hud);
     shell.append(box);
 
     root.append(shell);
@@ -554,3 +590,5 @@ window.GEO = window.GEO || {};
 
   G.util = U;
 })(window.GEO);
+
+
