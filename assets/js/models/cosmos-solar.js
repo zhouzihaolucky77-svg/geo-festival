@@ -268,6 +268,25 @@
         });
       }
 
+      // 右上角：视角与缩放
+      {
+        const deg = Math.round(Math.abs(tilt) * 180 / Math.PI);
+        const txt = `视角 ${deg}° · ${Math.round(zoom * 100)}%`;
+        const tw = 124;
+        c.save();
+        U.roundRect(c, w - tw - 16, 44, tw, 20, 6);
+        c.fillStyle = 'rgba(8,16,30,.72)';
+        c.fill();
+        c.strokeStyle = 'rgba(143,212,255,.28)';
+        c.lineWidth = 1;
+        c.stroke();
+        c.restore();
+        U.text(c, txt, w - 24, 54, {
+          size: 9.2, align: 'right', color: 'rgba(170,215,250,.9)',
+          weight: 600, family: 'ui-monospace, monospace'
+        });
+      }
+
       // 左下角信息
       const p = PLANETS[selected];
       const padX = 16, padY = 16;
@@ -291,17 +310,43 @@
 
     /* ---- 交互 ---- */
     let dragging = false;
+    const ptrs = new Map();
+    let pinchDist = 0;
+    let sZoomRef = null;
+    const ptrDist = () => {
+      const a = Array.from(ptrs.values());
+      if (a.length < 2) return 0;
+      return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+    };
     const stage = U.stage(box, draw, {
       pointer: true,
       onPointer: (type, x, y, e, dx, dy) => {
+        const pid = e && e.pointerId != null ? e.pointerId : 'mouse';
         if (type === 'down') {
+          ptrs.set(pid, { x, y });
+          if (ptrs.size >= 2) { pinchDist = ptrDist(); dragging = false; return; }
           const hit = hitTest(x, y);
           if (hit != null) { selected = hit; }
           else dragging = true;
-        } else if (type === 'drag' && dragging) {
-          rot -= dx * 0.008;
-          tilt = U.clamp(tilt - dy * 0.006, 0.08, 1.32);
+        } else if (type === 'drag') {
+          if (ptrs.has(pid)) ptrs.set(pid, { x, y });
+          // 双指缩放
+          if (ptrs.size >= 2) {
+            const d = ptrDist();
+            if (pinchDist > 0 && d > 0) {
+              zoom = U.clamp(zoom * (d / pinchDist), 0.45, 4.0);
+              sZoomRef && sZoomRef.set(zoom);
+            }
+            pinchDist = d;
+            return;
+          }
+          if (dragging) {
+            rot -= dx * 0.008;
+            tilt = U.clamp(tilt - dy * 0.006, -1.45, 1.45);
+          }
         } else if (type === 'up') {
+          ptrs.delete(pid);
+          if (ptrs.size < 2) pinchDist = 0;
           dragging = false;
         } else if (type === 'move') {
           const hit = hitTest(x, y);
@@ -327,7 +372,7 @@
 
     box.addEventListener('wheel', (e) => {
       e.preventDefault();
-      zoom = U.clamp(zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.55, 2.4);
+      zoom = U.clamp(zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.45, 4.0);
     }, { passive: false });
 
     /* ---- 控制区 ---- */
@@ -352,7 +397,32 @@
       onChange: (v) => { showLabel = v; }
     });
 
-    ctrls.append(sp.el, sel.el, tgOrbit.el, tgLabel.el);
+    const sZoom = U.slider({
+      label: '缩放', min: 0.45, max: 4, step: 0.01, value: zoom,
+      format: (v) => Math.round(v * 100) + '%', accent,
+      onInput: (v) => { zoom = v; }
+    });
+    sZoomRef = sZoom;
+
+    const viewRow = U.el('div', 'ctrl');
+    viewRow.append(U.el('div', 'ctrl-label', '<span>视角</span>'));
+    const vrow = U.el('div', 'btn-row');
+    const resetView = U.el('button', 'filter-btn', '⌖ 重置视角');
+    resetView.type = 'button';
+    resetView.addEventListener('click', () => {
+      rot = U.rad(18); tilt = 0.62; zoom = 1.15;
+      sZoom.set(zoom);
+    });
+    const topView = U.el('button', 'filter-btn', '俯视');
+    topView.type = 'button';
+    topView.addEventListener('click', () => { tilt = 0.06; });
+    const sideView = U.el('button', 'filter-btn', '侧视');
+    sideView.type = 'button';
+    sideView.addEventListener('click', () => { tilt = 1.42; });
+    vrow.append(resetView, topView, sideView);
+    viewRow.append(vrow);
+
+    ctrls.append(sp.el, sZoom.el, viewRow, sel.el, tgOrbit.el, tgLabel.el);
     shell.append(ctrls);
 
     const ro = U.readouts([
@@ -388,6 +458,11 @@
     };
   };
 })(window.GEO);
+
+
+
+
+
 
 
 
