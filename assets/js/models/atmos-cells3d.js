@@ -1,5 +1,6 @@
 ﻿/* =========================================================
-   模型 06 · 三圈环流与气压带（3D 球面版）
+   模型 06 · 三圈环流与气压带（写实 3D 版）
+   高精度地球 + 程序化地表 + 云层 + 3D 几何箭头
    ========================================================= */
 (function (G) {
   'use strict';
@@ -8,31 +9,29 @@
   const E = G.earth;
 
   const CELLS = [
-    { id: 'hadley-n', name: '低纬环流', sub: '信风带', lat0: 0, lat1: 30, color: '#38bdf8', dir: 1 },
-    { id: 'ferrel-n', name: '中纬环流', sub: '西风带', lat0: 30, lat1: 60, color: '#a78bfa', dir: -1 },
-    { id: 'polar-n', name: '高纬环流', sub: '极地东风带', lat0: 60, lat1: 90, color: '#94a3b8', dir: 1 },
-    { id: 'hadley-s', name: '低纬环流', sub: '信风带', lat0: -30, lat1: 0, color: '#38bdf8', dir: -1 },
-    { id: 'ferrel-s', name: '中纬环流', sub: '西风带', lat0: -60, lat1: -30, color: '#a78bfa', dir: 1 },
-    { id: 'polar-s', name: '高纬环流', sub: '极地东风带', lat0: -90, lat1: -60, color: '#94a3b8', dir: -1 }
+    { id: 'hadley-n', name: '低纬环流', sub: '信风带', lat0: 0, lat1: 30, color: '#4cc9f0', dir: 1 },
+    { id: 'ferrel-n', name: '中纬环流', sub: '西风带', lat0: 30, lat1: 60, color: '#b388ff', dir: -1 },
+    { id: 'polar-n', name: '高纬环流', sub: '极地东风带', lat0: 60, lat1: 90, color: '#9aa8bd', dir: 1 },
+    { id: 'hadley-s', name: '低纬环流', sub: '信风带', lat0: -30, lat1: 0, color: '#4cc9f0', dir: -1 },
+    { id: 'ferrel-s', name: '中纬环流', sub: '西风带', lat0: -60, lat1: -30, color: '#b388ff', dir: 1 },
+    { id: 'polar-s', name: '高纬环流', sub: '极地东风带', lat0: -90, lat1: -60, color: '#9aa8bd', dir: -1 }
   ];
 
   const BELTS = [
-    { lat: 0, half: 8, type: 'low', name: '赤道低气压带' },
-    { lat: 30, half: 6, type: 'high', name: '副热带高气压带' },
-    { lat: -30, half: 6, type: 'high', name: '副热带高气压带' },
-    { lat: 60, half: 5, type: 'low', name: '副极地低气压带' },
-    { lat: -60, half: 5, type: 'low', name: '副极地低气压带' },
-    { lat: 88, half: 4, type: 'high', name: '极地高气压带' },
-    { lat: -88, half: 4, type: 'high', name: '极地高气压带' }
+    { lat: 0, half: 7, type: 'low' },
+    { lat: 30, half: 5, type: 'high' },
+    { lat: -30, half: 5, type: 'high' },
+    { lat: 60, half: 4.5, type: 'low' },
+    { lat: -60, half: 4.5, type: 'low' }
   ];
 
   const WINDS = [
-    { lat0: 5, lat1: 28, heading: 235, name: '东北信风' },
-    { lat0: -28, lat1: -5, heading: 125, name: '东南信风' },
-    { lat0: 33, lat1: 58, heading: 55, name: '盛行西风' },
-    { lat0: -58, lat1: -33, heading: 305, name: '盛行西风' },
-    { lat0: 62, lat1: 86, heading: 235, name: '极地东风' },
-    { lat0: -86, lat1: -62, heading: 125, name: '极地东风' }
+    { lat0: 6, lat1: 26, heading: 235, color: '#8be9ff' },
+    { lat0: -26, lat1: -6, heading: 125, color: '#8be9ff' },
+    { lat0: 34, lat1: 56, heading: 55, color: '#c9b3ff' },
+    { lat0: -56, lat1: -34, heading: 305, color: '#c9b3ff' },
+    { lat0: 64, lat1: 84, heading: 235, color: '#c3cfdf' },
+    { lat0: -84, lat1: -64, heading: 125, color: '#c3cfdf' }
   ];
 
   G.models_impl = G.models_impl || {};
@@ -41,14 +40,15 @@
     const accent = ctxInfo.accent;
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
-      hint: '拖动旋转地球 · 滚轮缩放 · 点击环流圈查看成因',
-      hintRight: '3D 球面视图'
+      hint: '拖动旋转地球 · 滚轮缩放 · 点击环流圈切换',
+      hintRight: '3D 实时光照'
     });
 
-    const cam = { yaw: 0.9, pitch: 0.26, dist: 2.95 };
+    const cam = { yaw: 0.9, pitch: 0.26, dist: 2.75 };
+    const LIGHT = T.norm(T.v3(-0.62, 0.42, 0.66));
     let rot = true;
     let showWind = true;
-    let showCells = true;
+    let showClouds = true;
     let selected = 'hadley-n';
     let hover = null;
     let spin = U.deg(cam.yaw);
@@ -57,239 +57,198 @@
 
     const R = 1;
 
-    /* ---- 球面上的环流圈（垂直平面内的闭合环） ---- */
-    const cellLoop = (cell, lonDeg, phase = 0) => {
-      const mid = (cell.lat0 + cell.lat1) / 2;
-      const half = Math.abs(cell.lat1 - cell.lat0) / 2;
-      const amp = 0.13;     // 高度幅度（相对半径）
-      const pts = [];
-      const N = 60;
-      for (let i = 0; i <= N; i++) {
-        const a = (i / N) * U.TAU;
-        const lat = mid + half * Math.cos(a);
-        const alt = amp * (0.5 + 0.5 * Math.sin(a));
-        pts.push(E.latLonToPoint(lat, lonDeg, R * 1.005, R * alt));
-      }
-      return pts;
-    };
-
-    /* ---- 风带箭头 ---- */
-    const windArrow = (lat, lon, heading, len, color) => {
+    /* ---- 地表点 → 风的方向（3D） ---- */
+    const windDir3 = (lat, lon, heading) => {
       const a = U.rad(lat), b = U.rad(lon);
-      const p = E.latLonToPoint(lat, lon, R * 1.01, 0);
       const east = T.v3(Math.cos(b), 0, -Math.sin(b));
       const north = T.v3(-Math.sin(a) * Math.sin(b), Math.cos(a), -Math.sin(a) * Math.cos(b));
       const h = U.rad(heading);
-      const dir = T.norm(T.add(T.mul(north, Math.cos(h)), T.mul(east, Math.sin(h))));
-      const p2 = T.add(p, T.mul(dir, len));
-      return { p, p2, dir };
+      return T.norm(T.add(T.mul(north, Math.cos(h)), T.mul(east, Math.sin(h))));
     };
+
+    const isFront = (p, threshold = 0.02) => {
+      const n = T.norm(p);
+      const toEye = T.norm(T.sub(camObj.eye, p));
+      return T.dot(n, toEye) > threshold;
+    };
+    let camObj = T.camera(cam);
 
     /* ---- 绘制 ---- */
     const draw = (c, w, h, t) => {
       const dt = lastT ? Math.min(0.05, t - lastT) : 0.016;
       lastT = t;
-      if (rot) cam.yaw += dt * 0.10;
+      if (rot) cam.yaw += dt * 0.09;
       spin = U.deg(cam.yaw);
+      camObj = T.camera(cam);
+      const cm = camObj;
+
+      const wide = w > 720;
 
       c.clearRect(0, 0, w, h);
-      const bg = c.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
-      bg.addColorStop(0, '#08111f');
-      bg.addColorStop(1, '#03060c');
+      const bg = c.createRadialGradient(w * 0.5, h * 0.45, 0, w * 0.5, h * 0.45, Math.max(w, h) * 0.85);
+      bg.addColorStop(0, '#060d18');
+      bg.addColorStop(1, '#010306');
       c.fillStyle = bg;
       c.fillRect(0, 0, w, h);
 
-      const cm = T.camera(cam);
-      T.starfield(c, cm, w, h, 21, 150);
+      T.starfield(c, cm, w, h, 21, wide ? 170 : 90);
 
-      // 大气辉光
-      E.atmosphere(c, cm, w, h, R, 'rgba(80,190,255,', 0.9);
+      // 大气层外辉光
+      E.atmosphere(c, cm, w, h, R, 'rgba(96,190,255,', 1.15);
 
-      // 地球
+      /* ---- 地球 ---- */
       E.globe(c, cm, w, h, {
         radius: R,
-        lightDir: T.norm(T.v3(-0.55, 0.55, 0.62)),
-        land: '#4f9464', sea: '#123a63', ice: '#d3e2ee',
-        desert: '#8f7d4e',
-        segLat: 40, segLon: 76
+        lightDir: LIGHT,
+        segLat: wide ? 52 : 34,
+        segLon: wide ? 104 : 64,
+        polygonLand: false,
+        land: '#3f7d54', sea: '#123a63', ice: '#dbe8f2'
       });
 
-      // 经纬网
-      E.graticule3(c, cm, w, h, R * 1.002, { stepLat: 30, stepLon: 30 });
+      // 云层
+      if (showClouds) {
+        E.clouds(c, cm, w, h, R, {
+          stepLat: wide ? 5 : 7,
+          stepLon: wide ? 5 : 7,
+          threshold: 0.14,
+          alpha: 0.22
+        });
+      }
 
-      /* ---- 气压带（球面带） ---- */
+      // 海面高光
+      E.specular(c, cm, w, h, R, LIGHT, 0.55);
+
+      // 经纬网
+      E.graticule3(c, cm, w, h, R * 1.003, { stepLat: 30, stepLon: 30, color: 'rgba(150,215,255,.10)' });
+
+      /* ---- 气压带 ---- */
       for (const b of BELTS) {
-        const isLow = b.type === 'low';
-        const col = isLow ? '#ff5f6d' : '#4d9bff';
-        const faces = T.sphereFaces(R * 1.012, 46, 2, () => col, T.norm(T.v3(0, 1, 0)), {
-          startLat: b.lat - b.half, endLat: b.lat + b.half,
-          alpha: 0.34, unlit: true
+        const col = b.type === 'low' ? '#ff5f6d' : '#4da3ff';
+        const faces = T.sphereFaces(R * 1.006, 60, 2, () => col, LIGHT, {
+          startLat: b.lat - b.half, endLat: b.lat + b.half, alpha: 0.26, unlit: true
         });
         T.drawFaces(c, cm, w, h, T.cullFaces(faces, cm));
-        // 边界线
         for (const edge of [b.lat - b.half, b.lat + b.half]) {
           const pts = [];
-          for (let lo = -180; lo <= 180; lo += 5) pts.push(E.latLonToPoint(edge, lo, R * 1.014));
-          E.surfaceLine(c, cm, w, h, pts, U.rgba(col, 0.5), 0.9);
+          for (let lo = -180; lo <= 180; lo += 4) pts.push(E.latLonToPoint(edge, lo, R * 1.008));
+          E.surfaceLine(c, cm, w, h, pts, U.rgba(col, 0.45), 1);
         }
       }
 
-      /* ---- 环流圈 ---- */
+      /* ---- 3D 风带箭头 ---- */
+      const overlay = [];
+      if (showWind) {
+        WINDS.forEach((wb, wi) => {
+          const n = wide ? 7 : 5;
+          for (let i = 0; i < n; i++) {
+            const lon = (i / n) * 360 + wi * 17;
+            const lat = (wb.lat0 + wb.lat1) / 2 + ((i % 2) ? 3 : -3);
+            const p = E.latLonToPoint(lat, lon, R * 1.006);
+            if (!isFront(p, 0.22)) continue;
+            const dir = windDir3(lat, lon, wb.heading);
+            const len = R * 0.16;
+            const from = p;
+            const to = T.add(p, T.mul(dir, len));
+            overlay.push(...T.arrow3d({
+              from, to,
+              r: R * 0.0065, headLen: R * 0.055, headR: R * 0.016,
+              color: wb.color, light: LIGHT, seg: 7
+            }));
+          }
+        });
+      }
+
+      /* ---- 选中的环流圈：3D 大箭头 ---- */
+      const cell = CELLS.find((x) => x.id === selected);
+      if (cell) {
+        const baseLat = Math.abs(cell.lat0) < Math.abs(cell.lat1) ? cell.lat0 : cell.lat1;
+        const topLat = Math.abs(cell.lat0) < Math.abs(cell.lat1) ? cell.lat1 : cell.lat0;
+        const lon = spin + 18;
+
+        // 上升柱（赤道侧）
+        const pUp = E.latLonToPoint(baseLat, lon, R * 1.004);
+        if (isFront(pUp, 0.1)) {
+          const nrm = T.norm(pUp);
+          overlay.push(...T.arrow3d({
+            from: pUp,
+            to: T.add(pUp, T.mul(nrm, R * 0.30)),
+            r: R * 0.012, headLen: R * 0.09, headR: R * 0.032,
+            color: cell.color, light: LIGHT, seg: 10
+          }));
+        }
+        // 下沉柱（高纬侧）
+        const pDown = E.latLonToPoint(topLat, lon, R * 1.004);
+        if (isFront(pDown, 0.1)) {
+          const nrm = T.norm(pDown);
+          overlay.push(...T.arrow3d({
+            from: T.add(pDown, T.mul(nrm, R * 0.30)),
+            to: pDown,
+            r: R * 0.012, headLen: R * 0.09, headR: R * 0.032,
+            color: cell.color, light: LIGHT, seg: 10
+          }));
+        }
+        // 高空回流（从上升侧吹向下沉侧）
+        const hiA = T.add(E.latLonToPoint(baseLat, lon, R * 1.004), T.mul(T.norm(pUp), R * 0.26));
+        const hiB = T.add(E.latLonToPoint(topLat, lon, R * 1.004), T.mul(T.norm(pDown), R * 0.26));
+        if (isFront(hiA, 0.05) && isFront(hiB, 0.05)) {
+          overlay.push(...T.arrow3d({
+            from: hiA, to: hiB,
+            r: R * 0.009, headLen: R * 0.07, headR: R * 0.024,
+            color: U.mix(cell.color, '#ffffff', 0.25), light: LIGHT, seg: 8
+          }));
+        }
+        // 近地面回流
+        const loA = E.latLonToPoint(baseLat + (cell.lat1 > cell.lat0 ? 6 : -6), lon, R * 1.012);
+        const loB = E.latLonToPoint(topLat - (cell.lat1 > cell.lat0 ? 6 : -6), lon, R * 1.012);
+        if (isFront(loA, 0.05) && isFront(loB, 0.05)) {
+          overlay.push(...T.arrow3d({
+            from: loB, to: loA,
+            r: R * 0.008, headLen: R * 0.06, headR: R * 0.021,
+            color: U.mix(cell.color, '#ffffff', 0.4), light: LIGHT, seg: 8
+          }));
+        }
+      }
+
+      // 统一排序绘制（近处遮挡远处）
+      const twoSided = T.twoSided(overlay);
+      T.drawFaces(c, cm, w, h, twoSided);
+
+      /* ---- 命中区 ---- */
       hits = [];
-      if (showCells) {
-        for (const cell of CELLS) {
-          const isSel = selected === cell.id;
-          const isHov = hover === cell.id;
-          const baseAlpha = isSel ? 0.95 : isHov ? 0.7 : 0.28;
-          // 画在三个经度上，形成立体感
-          const lons = cell.id === selected ? [spin + 90] : [spin + 200];
-          for (const lo of lons) {
-            const pts = cellLoop(cell, lo);
-            if (isSel) {
-              // 选中的环流圈画成半透明立体环：背面淡、正面亮
-              const front = [], back = [];
-              for (const p of pts) {
-                const n = T.norm(p);
-                const toEye = T.norm(T.sub(cm.eye, p));
-                (T.dot(n, toEye) > 0 ? front : back).push(p);
-              }
-              if (back.length > 1) T.polyline(c, cm, w, h, back.concat([pts[0]]), U.rgba(cell.color, 0.22), 1.2);
-              if (front.length > 1) T.polyline(c, cm, w, h, front, U.rgba(cell.color, 0.95), 2.6);
-            } else {
-              E.surfaceLine(c, cm, w, h, pts, U.rgba(cell.color, baseAlpha), 1.3);
-            }
-            if (isSel) {
-              // 粒子
-              for (let k = 0; k < 5; k++) {
-                const a = ((t * 0.5 + k / 5) * U.TAU) % U.TAU;
-                const mid = (cell.lat0 + cell.lat1) / 2;
-                const half = Math.abs(cell.lat1 - cell.lat0) / 2;
-                const lat = mid + half * Math.cos(a);
-                const alt = 0.13 * (0.5 + 0.5 * Math.sin(a));
-                const p = E.latLonToPoint(lat, lo, R * 1.005, R * alt);
-                const n = T.norm(p);
-                const toEye = T.norm(T.sub(cm.eye, p));
-                if (T.dot(n, toEye) <= 0) continue;
-                const q = T.project(cm, p, w, h);
-                U.glowDot(c, q.x, q.y, 2.6, cell.color, 10);
-              }
-            }
-          }
-          // 垂直运动箭头（上升 / 下沉）——环流的动力核心
-          if (isSel) {
-            const baseLat = Math.abs(cell.lat0) < Math.abs(cell.lat1) ? cell.lat0 : cell.lat1;
-            const topLat = Math.abs(cell.lat0) < Math.abs(cell.lat1) ? cell.lat1 : cell.lat0;
-            for (const [la, up] of [[baseLat, true], [topLat, false]]) {
-              const p0 = E.latLonToPoint(la, spin, R * 1.005, 0);
-              const p1 = E.latLonToPoint(la, spin, R * 1.005, R * 0.26);
-              const nn = T.norm(p0);
-              const te = T.norm(T.sub(cm.eye, p0));
-              if (T.dot(nn, te) <= 0.05) continue;
-              const a = T.project(cm, up ? p0 : p1, w, h);
-              const b = T.project(cm, up ? p1 : p0, w, h);
-              if (!a.on || !b.on) continue;
-              c.save();
-              c.strokeStyle = U.rgba(cell.color, 0.95);
-              c.lineWidth = 2.2;
-              c.lineCap = 'round';
-              c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
-              const ang = Math.atan2(b.y - a.y, b.x - a.x);
-              c.fillStyle = U.rgba(cell.color, 0.95);
-              c.beginPath();
-              c.moveTo(b.x, b.y);
-              c.lineTo(b.x - 8 * Math.cos(ang - 0.4), b.y - 8 * Math.sin(ang - 0.4));
-              c.lineTo(b.x - 8 * Math.cos(ang + 0.4), b.y - 8 * Math.sin(ang + 0.4));
-              c.closePath(); c.fill();
-              c.restore();
-              U.text(c, up ? '上升' : '下沉', b.x + (up ? 9 : 9), b.y + (up ? -6 : 6), {
-                size: 9.5, color: U.rgba(cell.color, 0.95), weight: 700, shadow: 4
-              });
-            }
-          }
-
-          // 命中：环流圈中心纬度的球面点
-          const midLat = (cell.lat0 + cell.lat1) / 2;
-          const p = E.latLonToPoint(midLat, spin + 60, R * 1.02);
-          const n = T.norm(p);
-          const toEye = T.norm(T.sub(cm.eye, p));
-          if (T.dot(n, toEye) > 0) {
-            const q = T.project(cm, p, w, h);
-            hits.push({ x: q.x, y: q.y, id: cell.id });
-          }
-        }
-      }
-
-      /* ---- 风带 ---- */
-      if (showWind && rot) {
-        for (const wb of WINDS) {
-          const nLon = 8;
-          for (let i = 0; i < nLon; i++) {
-            const lon = spin + (i / nLon) * 360;
-            const lat = (wb.lat0 + wb.lat1) / 2 + ((i % 2) ? 4 : -4);
-            const n = E.latLonToPoint(lat, lon, R);
-            const toEye = T.norm(T.sub(cm.eye, n));
-            if (T.dot(T.norm(n), toEye) <= 0) continue;
-            const a = windArrow(lat, lon, wb.heading, 0.16, '#bfe0ff');
-            T.polyline(c, cm, w, h, [a.p, a.p2], 'rgba(190,224,255,.5)', 1.2);
-            // 箭头
-            const q1 = T.project(cm, a.p, w, h);
-            const q2 = T.project(cm, a.p2, w, h);
-            if (q1.on && q2.on) {
-              const ang = Math.atan2(q2.y - q1.y, q2.x - q1.x);
-              c.save();
-              c.translate(q2.x, q2.y);
-              c.rotate(ang);
-              c.fillStyle = 'rgba(190,224,255,.65)';
-              c.beginPath();
-              c.moveTo(0, 0); c.lineTo(-4, 2.4); c.lineTo(-4, -2.4);
-              c.closePath(); c.fill();
-              c.restore();
-            }
-          }
-        }
-      }
-
-      /* ---- 不可见时的“自转/不自转”对比 ---- */
-      if (!rot) {
-        // 单圈环流：赤道上升到高空、流向极地、下沉、沿地面回流
-        for (const lo of [spin + 20, spin + 140]) {
-          const pts = [];
-          for (let i = 0; i <= 70; i++) {
-            const a = (i / 70) * U.TAU;
-            const lat = 45 * Math.cos(a);
-            const alt = 0.2 * (0.5 + 0.5 * Math.sin(a));
-            pts.push(E.latLonToPoint(lat, lo, R * 1.005, R * alt));
-          }
-          E.surfaceLine(c, cm, w, h, pts, 'rgba(255,205,130,.75)', 2.2);
-        }
+      for (const cl of CELLS) {
+        const midLat = (cl.lat0 + cl.lat1) / 2;
+        const p = E.latLonToPoint(midLat, spin + 55, R * 1.02);
+        if (!isFront(p, 0.15)) continue;
+        const q = T.project(cm, p, w, h);
+        hits.push({ x: q.x, y: q.y, id: cl.id });
       }
 
       /* ---- HUD ---- */
       U.text(c, rot ? '3D 三圈环流' : '单圈环流（不自转）', 16, 22, {
         size: 12.5, weight: 700, color: '#dbe9ff'
       });
-      U.text(c, rot ? '气压带 · 风带 · 环流圈 在球面上闭合' : '无地转偏向力时，只形成一个大环流',
-        16, 40, { size: 9.6, color: 'rgba(150,172,210,.8)' });
+      U.text(c, '气压带 · 风带 · 环流圈 在球面上闭合', 16, 40, {
+        size: 9.6, color: 'rgba(150,172,210,.8)'
+      });
 
-      // 选中信息
-      const cell = CELLS.find((x) => x.id === selected);
       if (cell) {
-        const bw = Math.min(240, w - 32);
+        const bw = Math.min(236, w - 32);
         c.save();
-        U.roundRect(c, 14, h - 74, bw, 58, 10);
-        c.fillStyle = 'rgba(8,16,30,.86)';
+        U.roundRect(c, 14, h - 76, bw, 60, 10);
+        c.fillStyle = 'rgba(6,14,26,.88)';
         c.fill();
         c.strokeStyle = U.rgba(cell.color, 0.5);
         c.lineWidth = 1;
         c.stroke();
         c.restore();
-        U.text(c, cell.name + ' · ' + cell.sub, 28, h - 54, {
+        U.text(c, cell.name + ' · ' + cell.sub, 28, h - 56, {
           size: 12, weight: 700, color: cell.color
         });
-        U.text(c, `${Math.abs(cell.lat0)}°–${Math.abs(cell.lat1)}° ${cell.lat0 >= 0 ? 'N' : 'S'}`, 28, h - 36, {
+        U.text(c, `${Math.abs(cell.lat0)}°–${Math.abs(cell.lat1)}° ${cell.lat0 >= 0 ? 'N' : 'S'}`, 28, h - 38, {
           size: 9.5, color: 'rgba(180,200,232,.8)', family: 'ui-monospace, monospace'
         });
-        U.text(c, '点击另一条环流可切换', 28, h - 22, { size: 8.5, color: 'rgba(140,168,210,.6)' });
+        U.text(c, '点击另一条环流可切换', 28, h - 23, { size: 8.5, color: 'rgba(140,168,210,.6)' });
       }
 
       U.text(c, '拖动旋转 · 滚轮缩放', w - 16, h - 14, {
@@ -303,7 +262,7 @@
       pointer: true,
       onPointer: (type, x, y, e, dx, dy) => {
         if (type === 'down') {
-          const hit = hits.find((q) => Math.hypot(x - q.x, y - q.y) < 26);
+          const hit = hits.find((q) => Math.hypot(x - q.x, y - q.y) < 30);
           if (hit) {
             selected = hit.id;
             cellSeg.select(CELLS.findIndex((q) => q.id === hit.id));
@@ -312,14 +271,13 @@
           dragging = true;
         } else if (type === 'drag' && dragging) {
           cam.yaw -= dx * 0.007;
-          cam.pitch = U.clamp(cam.pitch + dy * 0.005, -1.2, 1.2);
-          spin = U.deg(cam.yaw) * 1.0;
+          cam.pitch = U.clamp(cam.pitch + dy * 0.005, -1.25, 1.25);
           rot = false;
           tgRot.set(false);
         } else if (type === 'up') {
           dragging = false;
         } else if (type === 'move') {
-          const hit = hits.find((q) => Math.hypot(x - q.x, y - q.y) < 26);
+          const hit = hits.find((q) => Math.hypot(x - q.x, y - q.y) < 30);
           hover = hit ? hit.id : null;
           box.style.cursor = hit ? 'pointer' : 'grab';
         } else if (type === 'leave') {
@@ -327,21 +285,21 @@
         }
       }
     });
-    T.wheelZoom(cam, box, 2.0, 7);
+    T.wheelZoom(cam, box, 1.9, 7);
 
     /* ---- 控制区 ---- */
     const ctrls = U.el('div', 'controls');
     const tgRot = U.toggle({
-      label: '地球自转（地转偏向力）', value: true, accent,
+      label: '地球自转', value: true, accent,
       onChange: (v) => { rot = v; }
     });
     const tgWind = U.toggle({
-      label: '显示近地面风带', value: true, accent,
+      label: '显示风带箭头', value: true, accent,
       onChange: (v) => { showWind = v; }
     });
-    const tgCell = U.toggle({
-      label: '显示环流圈', value: true, accent,
-      onChange: (v) => { showCells = v; }
+    const tgCloud = U.toggle({
+      label: '显示云层', value: true, accent,
+      onChange: (v) => { showClouds = v; }
     });
     const cellSeg = U.segmented({
       label: '定位环流圈', accent,
@@ -352,35 +310,30 @@
       value: 0,
       onChange: (i) => { selected = CELLS[i].id; }
     });
-    const sLat = U.slider({
-      label: '视角高度', min: -60, max: 60, step: 1, value: 17,
+    const sTilt = U.slider({
+      label: '视角高度', min: -55, max: 65, step: 1, value: 15,
       format: (v) => v + '°', accent,
       onInput: (v) => { cam.pitch = U.rad(v); }
     });
-    ctrls.append(tgRot.el, tgWind.el, tgCell.el, cellSeg.el, sLat.el);
+    ctrls.append(tgRot.el, tgWind.el, tgCloud.el, cellSeg.el, sTilt.el);
     shell.append(ctrls);
 
     shell.append(U.legend([
-      { label: '低气压带（上升）', color: '#ff6b6b' },
-      { label: '高气压带（下沉）', color: '#5aa9ff' },
-      { label: '低纬环流', color: '#38bdf8' },
-      { label: '中纬环流', color: '#a78bfa' },
-      { label: '高纬环流', color: '#94a3b8' }
+      { label: '低气压带（气流上升）', color: '#ff5f6d' },
+      { label: '高气压带（气流下沉）', color: '#4da3ff' },
+      { label: '低纬环流', color: '#4cc9f0' },
+      { label: '中纬环流', color: '#b388ff' },
+      { label: '高纬环流', color: '#9aa8bd' }
     ]));
 
-    const note = U.el('div', 'model-note');
-    note.textContent = '拖动地球可以从任意角度观察：七个气压带与六个风带是"球面"上的结构，' +
-      '在三维视角下可以看到它们如何绕地球闭合。关闭"地球自转"后，环流会退化为一个大的单圈环流——' +
-      '这就是地转偏向力存在的意义。';
-    shell.append(note);
+    shell.append(U.el('div', 'model-note',
+      '箭头是真实的三维实体：会随地球旋转被遮挡、产生明暗。可以拖动从任意角度观察三圈环流如何绕地球闭合，' +
+      '注意环流圈里"上升—高空回流—下沉—近地面回流"的完整路径。'));
 
-    if (hintEl) hintEl.textContent = '3D 球面 · 可旋转';
+    if (hintEl) hintEl.textContent = '写实 3D · 可旋转';
     return { destroy() { stage.destroy(); } };
   };
 })(window.GEO);
-
-
-
 
 
 
