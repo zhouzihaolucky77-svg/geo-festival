@@ -138,6 +138,7 @@ window.GEO = window.GEO || {};
    */
   U.stage = function (host, draw, opts = {}) {
     const canvas = document.createElement('canvas');
+    canvas.style.touchAction = 'none';
     host.appendChild(canvas);
     const ctx = canvas.getContext('2d', { alpha: opts.alpha !== false });
     let w = 0, h = 0, dpr = 1;
@@ -217,21 +218,31 @@ window.GEO = window.GEO || {};
         host.classList.add('dragging');
         const p = pos(e);
         lastX = p.x; lastY = p.y;
-        canvas.setPointerCapture?.(e.pointerId);
-        opts.onPointer?.('down', p.x, p.y, e);
+        // 先通知模型，再尝试指针捕获（捕获失败不能影响交互）
+        try { opts.onPointer?.('down', p.x, p.y, e); } catch (err) { console.warn(err); }
+        try {
+          if (canvas.setPointerCapture && e.pointerId != null) {
+            canvas.setPointerCapture(e.pointerId);
+          }
+        } catch (err) { /* 某些内置浏览器不支持，忽略 */ }
+        if (e && e.cancelable) e.preventDefault?.();
       };
       const onMove = (e) => {
         const p = pos(e);
-        if (down) opts.onPointer?.('drag', p.x, p.y, e, p.x - lastX, p.y - lastY);
-        else opts.onPointer?.('move', p.x, p.y, e);
+        try {
+          if (down) opts.onPointer?.('drag', p.x, p.y, e, p.x - lastX, p.y - lastY);
+          else opts.onPointer?.('move', p.x, p.y, e);
+        } catch (err) { console.warn(err); }
         lastX = p.x; lastY = p.y;
+        if (down && e && e.cancelable) e.preventDefault?.();
       };
       const onUp = (e) => {
         if (!down) return;
         down = false;
         host.classList.remove('dragging');
         const p = pos(e);
-        opts.onPointer?.('up', p.x, p.y, e);
+        try { opts.onPointer?.('up', p.x, p.y, e); } catch (err) { console.warn(err); }
+        try { canvas.releasePointerCapture?.(e.pointerId); } catch (err) { /* ignore */ }
       };
       const onLeave = (e) => {
         opts.onPointer?.('leave', 0, 0, e);
@@ -246,6 +257,45 @@ window.GEO = window.GEO || {};
         [canvas, 'pointerup', onUp], [canvas, 'pointercancel', onUp],
         [canvas, 'pointerleave', onLeave]
       );
+    }
+
+    /* 兜底：部分内置浏览器（微信/QQ 等）不支持 PointerEvent，用鼠标+触摸事件 */
+    if (!('onpointerdown' in window) && opts.pointer) {
+      let down2 = false, lx = 0, ly = 0;
+      const pos2 = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const t = e.touches ? e.touches[0] : e;
+        return { x: t.clientX - r.left, y: t.clientY - r.top };
+      };
+      const start = (e) => {
+        down2 = true;
+        host.classList.add('dragging');
+        const p = pos2(e);
+        lx = p.x; ly = p.y;
+        opts.onPointer?.('down', p.x, p.y, e);
+        e.preventDefault?.();
+      };
+      const move = (e) => {
+        const p = pos2(e);
+        if (down2) opts.onPointer?.('drag', p.x, p.y, e, p.x - lx, p.y - ly);
+        else opts.onPointer?.('move', p.x, p.y, e);
+        lx = p.x; ly = p.y;
+        if (down2) e.preventDefault?.();
+      };
+      const end = (e) => {
+        if (!down2) return;
+        down2 = false;
+        host.classList.remove('dragging');
+        const p = pos2(e);
+        opts.onPointer?.('up', p.x, p.y, e);
+      };
+      canvas.addEventListener('mousedown', start);
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      canvas.addEventListener('touchend', end);
+      canvas.addEventListener('touchcancel', end);
     }
 
     return api;
@@ -590,5 +640,7 @@ window.GEO = window.GEO || {};
 
   G.util = U;
 })(window.GEO);
+
+
 
 
