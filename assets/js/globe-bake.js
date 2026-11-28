@@ -41,10 +41,28 @@
     if (satImg) {
       c.imageSmoothingEnabled = true;
       c.imageSmoothingQuality = 'high';
-      c.filter = 'brightness(1.38) saturate(1.55) contrast(1.04)';
+      c.filter = 'brightness(1.30) saturate(1.55) contrast(1.04)';
       c.drawImage(satImg, 0, 0, TW, TH);
       c.filter = 'none';
-      texData = c.getImageData(0, 0, TW, TH).data;
+
+      // 只提亮陆地：按颜色判断"陆地/海洋"
+      const id = c.getImageData(0, 0, TW, TH);
+      const d = id.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        // 陆地：红绿相对蓝更强；海洋：蓝远大于红
+        const landness = (r + g) / (2 * b + 1);
+        let t = U.clamp((landness - 0.86) / 0.42, 0, 1);
+        if (t <= 0.01) continue;
+        // 白色冰雪不过度提亮
+        const bright = (r + g + b) / 765;
+        t *= (1 - bright * 0.55);
+        d[i] = Math.min(255, r * (1 + 0.30 * t) + 6 * t);
+        d[i + 1] = Math.min(255, g * (1 + 0.22 * t) + 5 * t);
+        d[i + 2] = Math.min(255, b * (1 + 0.06 * t) + 2 * t);
+      }
+      c.putImageData(id, 0, 0);
+      texData = id.data;
       return;
     }
     // 海洋：赤道明亮、两极深沉
@@ -413,6 +431,7 @@
   E.landPolygonsRaw = () => E._land || [];
   G.realGlobe = E;
 })(window.GEO);
+
 
 
 
