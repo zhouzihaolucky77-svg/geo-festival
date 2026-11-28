@@ -31,7 +31,7 @@
     const accent = ctxInfo.accent;
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
-      hint: '拖动旋转地形 · 滚轮缩放 · 点击地表读取海拔',
+      hint: '拖动旋转地形 · Ctrl+滚轮缩放 · 点击地表读取海拔',
       hintRight: '3D 地形视图'
     });
 
@@ -246,7 +246,7 @@
       U.text(c, `等高距 ${interval} m ｜ 网格 ${COLS}×${ROWS} ｜ 最高 ${Math.round(maxH)} m`, 16, 40, {
         size: 9.5, color: 'rgba(140,168,210,.8)'
       });
-      U.text(c, '拖动旋转 · 滚轮缩放', w - 16, h - 14, {
+      U.text(c, '拖动旋转 · Ctrl+滚轮缩放', w - 16, h - 14, {
         size: 9, align: 'right', color: 'rgba(140,168,210,.55)'
       });
 
