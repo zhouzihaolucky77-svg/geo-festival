@@ -1,8 +1,8 @@
 ﻿/* =========================================================
-   写实地球渲染器（方案 A）
-   1) 启动时烘焙一张 1024×512 等经纬贴图（平滑海岸线）
-   2) 按当前俯仰角预计算「屏幕像素 → 球面经纬 + 光照」查找表
-   3) 每帧仅做贴图采样 + 光照，逐像素输出
+   写实地球渲染器 v2
+   ① 烘焙 2048×1024 地表贴图（真实海岸线 + 深浅海 + 植被/荒漠/冰盖）
+   ② 烘焙云层贴图（含赤道辐合带与中纬风暴带，与气压带呼应）
+   ③ 逐像素采样：地表 + 云层（按纬度风向差速漂移）
    ========================================================= */
 (function (G) {
   'use strict';
@@ -10,161 +10,233 @@
   const T = G.td;
   const E = G.earth;
 
-  const TW = 1024, TH = 512;
+  const TW = 1536, TH = 768;       // 地表贴图
+  const CW = 768, CH = 384;        // 云层贴图
 
-  /* ---------------- 1. 烘焙贴图 ---------------- */
-  let texCanvas = null, texData = null;
+  let texData = null;              // 地表 RGBA
+  let cloudA = null;               // 云层 alpha（0-255）
 
-  const bakeTexture = () => {
-    if (texCanvas) return;
+  const toXY = (lon, lat, W, H) => [((lon + 180) / 360) * W, ((90 - lat) / 180) * H];
+
+  /* ---------------- 1. 地表贴图 ---------------- */
+  const bakeSurface = () => {
+    if (texData) return;
     const cv = document.createElement('canvas');
     cv.width = TW; cv.height = TH;
     const c = cv.getContext('2d');
 
-    // 海洋底色：赤道暖、两极冷、深海暗
+    // 海洋：赤道明亮、两极深沉
     const og = c.createLinearGradient(0, 0, 0, TH);
-    og.addColorStop(0, '#13466e');
-    og.addColorStop(0.28, '#1a6a97');
-    og.addColorStop(0.5, '#2292c2');
-    og.addColorStop(0.72, '#1a6a97');
-    og.addColorStop(1, '#13466e');
+    og.addColorStop(0.00, '#0b3768');
+    og.addColorStop(0.16, '#0d4a82');
+    og.addColorStop(0.34, '#1167a4');
+    og.addColorStop(0.50, '#1a80bd');
+    og.addColorStop(0.66, '#1167a4');
+    og.addColorStop(0.84, '#0d4a82');
+    og.addColorStop(1.00, '#0b3768');
     c.fillStyle = og;
     c.fillRect(0, 0, TW, TH);
 
-    // 海洋纹理（大尺度洋流色差）
-    for (let i = 0; i < 900; i++) {
+    // 海洋纹理：大尺度涡旋
+    c.save();
+    c.globalCompositeOperation = 'overlay';
+    for (let i = 0; i < 1400; i++) {
       const x = Math.random() * TW, y = Math.random() * TH;
-      const r = 18 + Math.random() * 60;
+      const r = 30 + Math.random() * 120;
       const g2 = c.createRadialGradient(x, y, 0, x, y, r);
-      const a = 0.02 + Math.random() * 0.035;
-      g2.addColorStop(0, `rgba(90,190,255,${a})`);
-      g2.addColorStop(1, 'rgba(90,190,255,0)');
+      const bright = Math.random() > 0.45;
+      g2.addColorStop(0, bright ? 'rgba(70,170,230,.10)' : 'rgba(2,18,40,.14)');
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = g2;
       c.beginPath(); c.arc(x, y, r, 0, U.TAU); c.fill();
     }
+    c.restore();
 
-    const toXY = (lon, lat) => [((lon + 180) / 360) * TW, ((90 - lat) / 180) * TH];
+    const LAND = E.landPolygonsRaw();
+
+    // 浅海：大陆外扩一圈亮青色
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    LAND.forEach((poly) => {
+      c.beginPath();
+      poly.forEach(([lon, lat], i) => {
+        const [x, y] = toXY(lon, lat, TW, TH);
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      });
+      c.closePath();
+      c.strokeStyle = 'rgba(30,130,190,.30)';
+      c.lineWidth = 26;
+      c.stroke();
+      c.strokeStyle = 'rgba(60,180,235,.26)';
+      c.lineWidth = 10;
+      c.stroke();
+    });
+    c.restore();
 
     // 大陆
-    const LAND = E.landPolygonsRaw();
     LAND.forEach((poly, pi) => {
       c.beginPath();
       poly.forEach(([lon, lat], i) => {
-        const [x, y] = toXY(lon, lat);
+        const [x, y] = toXY(lon, lat, TW, TH);
         if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
       });
       c.closePath();
 
-      // 按纬度上色：热带深绿、温带黄绿、干旱带沙黄
       let sLat = 0;
       for (const [, la] of poly) sLat += la;
       const mLat = sLat / poly.length;
       const isDesert =
-        (mLat > 8 && mLat < 40 && pi === 3) ||
-        (mLat > -38 && mLat < -14 && pi === 6) ||
+        (mLat > 8 && mLat < 40 && pi >= 3 && pi <= 4) ||
+        (mLat > -38 && mLat < -14 && pi >= 6 && pi <= 7) ||
         (mLat > 33 && mLat < 52 && pi === 5);
 
       const lg = c.createLinearGradient(0, 0, 0, TH);
       if (isDesert) {
-        lg.addColorStop(0, '#c2b183');
-        lg.addColorStop(0.45, '#d9c187');
-        lg.addColorStop(0.55, '#e0cb93');
-        lg.addColorStop(1, '#c2b183');
+        lg.addColorStop(0.30, '#a08a5c');
+        lg.addColorStop(0.45, '#c7ab74');
+        lg.addColorStop(0.55, '#d4bb84');
+        lg.addColorStop(0.70, '#a08a5c');
       } else {
-        lg.addColorStop(0, '#93a48c');
-        lg.addColorStop(0.32, '#5d9e63');
-        lg.addColorStop(0.5, '#4f9459');
-        lg.addColorStop(0.68, '#66a562');
-        lg.addColorStop(1, '#93a48c');
+        lg.addColorStop(0.10, '#6d8a6a');
+        lg.addColorStop(0.28, '#2f6b3a');
+        lg.addColorStop(0.45, '#2b7a3f');
+        lg.addColorStop(0.55, '#2f7d3f');
+        lg.addColorStop(0.72, '#3d7a44');
+        lg.addColorStop(0.90, '#6d8a6a');
       }
       c.fillStyle = lg;
       c.fill();
-      c.strokeStyle = isDesert ? 'rgba(235,220,180,.35)' : 'rgba(190,230,180,.28)';
-      c.lineWidth = 1.2;
+      c.strokeStyle = 'rgba(0,0,0,.22)';
+      c.lineWidth = 2;
       c.stroke();
     });
 
-    // 陆地纹理：山脉/森林斑块
+    // 陆地细节：山脉亮、林区暗
     c.save();
     c.globalCompositeOperation = 'overlay';
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 5200; i++) {
       const x = Math.random() * TW, y = Math.random() * TH;
       const lon = (x / TW) * 360 - 180;
       const lat = 90 - (y / TH) * 180;
       if (!E.isLand(lat, lon)) continue;
-      const r = 3 + Math.random() * 14;
+      const r = 4 + Math.random() * 26;
       const g3 = c.createRadialGradient(x, y, 0, x, y, r);
-      const dark = Math.random() > 0.5;
-      g3.addColorStop(0, dark ? 'rgba(40,60,30,.30)' : 'rgba(200,190,140,.26)');
+      const dark = Math.random() > 0.48;
+      g3.addColorStop(0, dark ? 'rgba(20,45,20,.34)' : 'rgba(215,205,165,.30)');
       g3.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = g3;
       c.beginPath(); c.arc(x, y, r, 0, U.TAU); c.fill();
     }
     c.restore();
 
-    // 极地冰盖（带扰动边缘）
+    // 极地冰盖
     const ice = (south) => {
       c.save();
       c.beginPath();
       const y0 = south ? TH : 0;
       c.moveTo(0, y0);
-      for (let x = 0; x <= TW; x += 8) {
+      for (let x = 0; x <= TW; x += 6) {
         const lon = (x / TW) * 360 - 180;
-        const wob = U.fbm(lon * 0.05, south ? 9 : 3, 3) * 10;
-        const edgeLat = (south ? -66 : 66) + wob;
-        const y = ((90 - edgeLat) / 180) * TH;
-        c.lineTo(x, y);
+        const wob = U.fbm(lon * 0.04, south ? 9 : 3, 4) * 9;
+        const edgeLat = (south ? -65 : 65) + wob;
+        c.lineTo(x, ((90 - edgeLat) / 180) * TH);
       }
       c.lineTo(TW, y0);
       c.closePath();
-      const g4 = c.createLinearGradient(0, south ? TH * 0.78 : 0, 0, south ? TH : TH * 0.22);
-      g4.addColorStop(0, 'rgba(245,250,255,.96)');
-      g4.addColorStop(0.65, 'rgba(230,242,252,.80)');
-      g4.addColorStop(1, 'rgba(220,235,248,.05)');
+      const g4 = c.createLinearGradient(0, south ? TH * 0.80 : 0, 0, south ? TH : TH * 0.20);
+      g4.addColorStop(0, 'rgba(248,252,255,.98)');
+      g4.addColorStop(0.55, 'rgba(228,240,250,.86)');
+      g4.addColorStop(1, 'rgba(215,232,246,.06)');
       c.fillStyle = g4;
       c.fill();
       c.restore();
     };
-    ice(false);
-    ice(true);
+    ice(false); ice(true);
 
-    texCanvas = cv;
     texData = c.getImageData(0, 0, TW, TH).data;
   };
 
-  /* ---------------- 2. 查找表 ---------------- */
+  /* ---------------- 2. 云层贴图 ---------------- */
+  const bakeClouds = () => {
+    if (cloudA) return;
+    const cv = document.createElement('canvas');
+    cv.width = CW; cv.height = CH;
+    const c = cv.getContext('2d');
+    const img = c.createImageData(CW, CH);
+
+    // 纬度带上的云量：赤道辐合带多、副热带少、中纬风暴带多、极地少
+    const latDensity = (lat) => {
+      const a = Math.abs(lat);
+      let d = 0.30;
+      d += 0.55 * Math.exp(-Math.pow((a - 4) / 13, 2));      // 赤道辐合带
+      d += 0.50 * Math.exp(-Math.pow((a - 56) / 16, 2));     // 中纬风暴带
+      d += 0.22 * Math.exp(-Math.pow((a - 30) / 12, 2)) * 0.4; // 副热带少量
+      d -= 0.18 * Math.exp(-Math.pow((a - 28) / 10, 2));     // 副热带高压少云
+      return U.clamp(d, 0.05, 1);
+    };
+
+    for (let y = 0; y < CH; y++) {
+      const lat = 90 - (y / (CH - 1)) * 180;
+      const dens = latDensity(lat);
+      for (let x = 0; x < CW; x++) {
+        const lon = (x / CW) * 360 - 180;
+        // 各向异性噪声：经向压缩、纬向拉伸 → 形成沿纬线延展的云带
+        const warp = U.fbm(lon * 0.020 + 31, lat * 0.030 + 17, 2) * 26;
+        const L1 = lon * 0.016 + warp * 0.4;
+        const B1 = lat * 0.085;
+        const n1 = U.fbm(L1 + 11, B1 + 7, 4);
+        const n2 = U.fbm(L1 * 2.6 + 3, B1 * 2.2 + 2, 3);
+        const n3 = U.fbm(L1 * 6.5 + 5, B1 * 5.0 + 9, 2);
+        const nIso = U.fbm(lon * 0.048 + 41, lat * 0.095 + 23, 3);
+        const v = n1 * 0.46 + nIso * 0.26 + n2 * 0.18 + n3 * 0.10;
+
+        // 阈值随纬度云量变化（dens 越大越容易出云）
+        const thr = 0.26 - dens * 0.30;
+        let a = U.clamp((v - thr) / 0.14, 0, 1);
+        a = U.smooth(a);
+        const o = (y * CW + x) * 4;
+        img.data[o] = 255;
+        img.data[o + 1] = 255;
+        img.data[o + 2] = 255;
+        img.data[o + 3] = Math.round(Math.pow(a, 1.4) * 238);
+      }
+    }
+    c.putImageData(img, 0, 0);
+    cloudA = img.data;
+  };
+
+  /* ---------------- 3. 查找表 ---------------- */
   const lutCache = new Map();
 
-  const buildLUT = (cam, R, S, pitchKey) => {
-    const key = pitchKey + '|' + S + '|' + R.toFixed(3);
+  const buildLUT = (cam, R, S, key) => {
     const hit = lutCache.get(key);
     if (hit) return hit;
 
     const u0 = new Int32Array(S * S);
     const v0 = new Int32Array(S * S);
+    const latA = new Float32Array(S * S);
+    const cuA = new Int32Array(S * S);
+    const cvA = new Int32Array(S * S);
+    const dirA = new Float32Array(S * S);
     const lit = new Uint8Array(S * S);
     const valid = new Uint8Array(S * S);
 
     const eye = cam.eye;
     const eyeLen2 = eye.x * eye.x + eye.y * eye.y + eye.z * eye.z;
     const dist = Math.sqrt(eyeLen2);
-    // 使查找表恰好覆盖球的屏幕剪影
     const k = R / Math.sqrt(Math.max(1e-6, dist * dist - R * R));
-    // 光照固定在相机坐标系（地球自转时明暗相对相机不变）
-    const lightCam = T.norm(T.v3(-0.42, 0.36, 0.84));
+    const lightCam = T.norm(T.v3(-0.30, 0.34, 0.89));
 
     for (let j = 0; j < S; j++) {
       const ndcY = (1 - 2 * (j + 0.5) / S) * k;
       for (let i = 0; i < S; i++) {
         const ndcX = (2 * (i + 0.5) / S - 1) * k;
-        // 射线方向
         const dx = cam.forward.x + cam.right.x * ndcX + cam.up.x * ndcY;
         const dy = cam.forward.y + cam.right.y * ndcX + cam.up.y * ndcY;
         const dz = cam.forward.z + cam.right.z * ndcX + cam.up.z * ndcY;
         const dl = Math.hypot(dx, dy, dz) || 1;
         const ex = dx / dl, ey = dy / dl, ez = dz / dl;
 
-        // 与单位球求交
         const b = 2 * (eye.x * ex + eye.y * ey + eye.z * ez);
         const cc = eyeLen2 - R * R;
         const disc = b * b - 4 * cc;
@@ -180,95 +252,128 @@
         const lon = Math.atan2(nx, nz);
 
         valid[idx] = 1;
-        u0[idx] = Math.round(((lon + Math.PI) / (Math.PI * 2)) * TW);
-        v0[idx] = Math.round(((Math.PI / 2 - lat) / Math.PI) * (TH - 1));
-        // 法向转到相机坐标系后与固定光向点乘
+        u0[idx] = Math.round(((lon + Math.PI) / (Math.PI * 2)) * TW) % TW;
+        v0[idx] = Math.floor(((Math.PI / 2 - lat) / Math.PI) * (TH - 1));
+        const latDeg = (lat * 180) / Math.PI;
+        latA[idx] = latDeg;
+        cuA[idx] = Math.round(((lon + Math.PI) / (Math.PI * 2)) * CW) % CW;
+        cvA[idx] = Math.floor(((Math.PI / 2 - lat) / Math.PI) * (CH - 1));
+        {
+          const a2 = Math.abs(latDeg);
+          let dd;
+          if (a2 < 27) dd = -1;
+          else if (a2 < 33) dd = U.lerp(-1, 1, (a2 - 27) / 6);
+          else if (a2 < 57) dd = 1;
+          else if (a2 < 63) dd = U.lerp(1, -1, (a2 - 57) / 6);
+          else dd = -1;
+          dirA[idx] = dd;
+        }
+
         const ncx = nx * cam.right.x + ny * cam.right.y + nz * cam.right.z;
         const ncy = nx * cam.up.x + ny * cam.up.y + nz * cam.up.z;
         const ncz = nx * cam.forward.x + ny * cam.forward.y + nz * cam.forward.z;
         const d = Math.max(0, ncx * lightCam.x + ncy * lightCam.y + ncz * lightCam.z);
-        lit[idx] = Math.round(U.clamp(0.30 + 0.85 * d, 0, 1.55) * 100);
+        lit[idx] = Math.round(U.clamp(0.28 + 0.86 * d, 0, 1.55) * 100);
       }
     }
-
-    const out = { S, u0, v0, lit, valid };
+    const out = { S, u0, v0, latA, cuA, cvA, dirA, lit, valid };
     lutCache.set(key, out);
-    if (lutCache.size > 8) lutCache.delete(lutCache.keys().next().value);
+    if (lutCache.size > 6) lutCache.delete(lutCache.keys().next().value);
     return out;
   };
 
-  /* ---------------- 3. 每帧绘制 ---------------- */
-  let bufCanvas = null, bufCtx = null, bufData = null, bufS = 0;
+  /* ---------------- 4. 每帧（单缓冲 + 单次绘制） ---------------- */
+  let bufCv = null, bufCtx = null, bufImg = null, bufS = 0;
 
   E.drawRealistic = (ctx, cam, w, h, R, opt = {}) => {
-    bakeTexture();
+    bakeSurface();
+    bakeClouds();
 
-    const S = opt.sample || (w > 720 ? 300 : 220);
-    const key = (cam.dist).toFixed(2) + '|' + cam.pitch.toFixed(3);
-    const lut = buildLUT(cam, R, S, key);
+    const S = opt.sample || (w > 720 ? 330 : 220);
+    const lut = buildLUT(cam, R, S, `${cam.dist.toFixed(2)}|${cam.pitch.toFixed(3)}|${S}`);
 
     if (bufS !== S) {
-      bufCanvas = document.createElement('canvas');
-      bufCanvas.width = S; bufCanvas.height = S;
-      bufCtx = bufCanvas.getContext('2d');
-      bufData = bufCtx.createImageData(S, S);
+      bufCv = document.createElement('canvas');
+      bufCv.width = S; bufCv.height = S;
+      bufCtx = bufCv.getContext('2d');
+      bufImg = bufCtx.createImageData(S, S);
       bufS = S;
     }
-    const out = bufData.data;
+    const out = bufImg.data;
 
-    // 水平旋转量（贴图列偏移）
-    const rot = ((cam.yaw / (Math.PI * 2)) % 1 + 1) % 1;
-    const shift = Math.round(rot * TW);
+    const rot = (((cam.yaw / (Math.PI * 2)) % 1) + 1) % 1;
+    const shiftU = Math.round(rot * TW);
+    const shiftC = Math.round(rot * CW);
 
-    // 昼夜混合色（晨昏带偏冷）
-    const dayR = 1.18, dayG = 1.15, dayB = 1.10;
-    const nightR = 0.20, nightG = 0.24, nightB = 0.36;
+    const withClouds = opt.clouds !== false;
+    const driftDeg = (opt.time || 0) * 2.6 * (opt.cloudWind ?? 1);
+    const driftPix = (driftDeg / 360) * CW;
+
+    const day = 1.28;
 
     for (let idx = 0, p = 0; idx < S * S; idx++, p += 4) {
       if (!lut.valid[idx]) { out[p + 3] = 0; continue; }
-      let ux = lut.u0[idx] - shift;
-      if (ux < 0) ux += TW;
-      else if (ux >= TW) ux -= TW;
+
+      let ux = lut.u0[idx] - shiftU;
+      if (ux < 0) ux += TW; else if (ux >= TW) ux -= TW;
       const ti = (lut.v0[idx] * TW + ux) * 4;
 
       const L = lut.lit[idx] / 100;
-      // 平滑晨昏：L<0.5 时向夜色过渡
-      const k = U.smooth(U.clamp((L - 0.12) / 0.55, 0, 1));
-      const rK = U.lerp(nightR, dayR * L, k);
-      const gK = U.lerp(nightG, dayG * L, k);
-      const bK = U.lerp(nightB, dayB * L, k);
+      const k = U.smooth(U.clamp((L - 0.10) / 0.50, 0, 1));
+      const rK = U.lerp(0.18, day * L, k);
+      const gK = U.lerp(0.22, day * L, k);
+      const bK = U.lerp(0.34, day * L, k);
 
-      out[p] = texData[ti] * rK;
-      out[p + 1] = texData[ti + 1] * gK;
-      out[p + 2] = texData[ti + 2] * bK;
+      let r = texData[ti] * rK;
+      let g = texData[ti + 1] * gK;
+      let b = texData[ti + 2] * bK;
+
+      // 云层
+      if (withClouds) {
+        let cu = lut.cuA[idx] - shiftC - Math.round(driftPix * lut.dirA[idx]);
+        while (cu < 0) cu += CW;
+        while (cu >= CW) cu -= CW;
+        const ca = cloudA[(lut.cvA[idx] * CW + cu) * 4 + 3];
+        if (ca > 8) {
+          const a = ca / 255;
+          const cb = U.lerp(196, 255, k);
+          r += (cb - r) * a;
+          g += (cb - g) * a;
+          b += (Math.min(255, cb * 1.02) - b) * a;
+        }
+      }
+
+      out[p] = r > 255 ? 255 : r;
+      out[p + 1] = g > 255 ? 255 : g;
+      out[p + 2] = b > 255 ? 255 : b;
       out[p + 3] = 255;
     }
 
-    bufCtx.putImageData(bufData, 0, 0);
+    bufCtx.putImageData(bufImg, 0, 0);
 
-    // 计算球的屏幕包围盒
     const c0 = T.project(cam, T.v3(0, 0, 0), w, h);
     const dist = Math.hypot(cam.eye.x, cam.eye.y, cam.eye.z);
     const silR = (h * 0.5) / Math.tan(cam.fov * 0.5) * (R / Math.sqrt(Math.max(1e-6, dist * dist - R * R)));
-    const boxW = silR * 2;
 
     ctx.save();
     ctx.beginPath();
     ctx.arc(c0.x, c0.y, silR * 1.002, 0, U.TAU);
     ctx.clip();
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bufCanvas, c0.x - silR, c0.y - silR, boxW, boxW);
+    ctx.imageSmoothingQuality = 'medium';
+    ctx.drawImage(bufCv, c0.x - silR, c0.y - silR, silR * 2, silR * 2);
     ctx.restore();
 
     return { cx: c0.x, cy: c0.y, r: silR };
   };
-
-  /** 供贴图烘焙使用的大陆数据 */
   E.landPolygonsRaw = () => E._land || [];
-
   G.realGlobe = E;
 })(window.GEO);
+
+
+
+
+
 
 
 
