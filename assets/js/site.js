@@ -380,6 +380,14 @@
           </div>
         </div>
 
+        <h2>素材来源</h2>
+        <ul>
+          <li><strong>地球地表贴图</strong>：NASA Blue Marble（公有领域），经 three.js 示例项目整理为等经纬投影</li>
+          <li><strong>行星贴图</strong>：Solar System Scope（<a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener" style="color:#7dd3fc">solarsystemscope.com</a>，CC BY 4.0）</li>
+          <li><strong>大陆海岸线</strong>：Natural Earth 1:110m 陆地面数据（公有领域）</li>
+          <li>其余图形、图标与动画均由 Canvas 实时绘制</li>
+        </ul>
+
         <h2>说明</h2>
         <p>
           本平台为 ${G.site.schoolFull} ${G.site.grade} 地理科创节参赛作品，主题为
@@ -598,6 +606,7 @@
   G.route = route;
   G.toast = toast;
 })(window.GEO);
+
 
 
 
