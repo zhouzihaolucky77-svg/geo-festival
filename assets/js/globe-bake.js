@@ -16,6 +16,18 @@
   let texData = null;              // 地表 RGBA
   let cloudA = null;               // 云层 alpha（0-255）
 
+  /* 真实卫星贴图（NASA Blue Marble 衍生，无云） */
+  let satImg = null;
+  const SAT_SRC = 'assets/img/earth-day.jpg';
+  (function loadSat() {
+    const im = new Image();
+    im.onload = () => {
+      satImg = im;
+      texData = null;   // 触发重新烘焙
+    };
+    im.onerror = () => { /* 加载失败则退回程序化贴图 */ };
+    im.src = SAT_SRC;
+  })();
   const toXY = (lon, lat, W, H) => [((lon + 180) / 360) * W, ((90 - lat) / 180) * H];
 
   /* ---------------- 1. 地表贴图 ---------------- */
@@ -25,6 +37,16 @@
     cv.width = TW; cv.height = TH;
     const c = cv.getContext('2d');
 
+    // 优先：真实卫星贴图（用 canvas 滤镜调色，接近参考图观感）
+    if (satImg) {
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'high';
+      c.filter = 'brightness(1.18) saturate(1.45) contrast(1.06)';
+      c.drawImage(satImg, 0, 0, TW, TH);
+      c.filter = 'none';
+      texData = c.getImageData(0, 0, TW, TH).data;
+      return;
+    }
     // 海洋：赤道明亮、两极深沉
     const og = c.createLinearGradient(0, 0, 0, TH);
     og.addColorStop(0.00, '#0b3768');
@@ -309,7 +331,7 @@
     const driftDeg = (opt.time || 0) * 2.6 * (opt.cloudWind ?? 1);
     const driftPix = (driftDeg / 360) * CW;
 
-    const day = 1.28;
+    const day = 1.30;
 
     for (let idx = 0, p = 0; idx < S * S; idx++, p += 4) {
       if (!lut.valid[idx]) { out[p + 3] = 0; continue; }
@@ -320,9 +342,9 @@
 
       const L = lut.lit[idx] / 100;
       const k = U.smooth(U.clamp((L - 0.10) / 0.50, 0, 1));
-      const rK = U.lerp(0.18, day * L, k);
-      const gK = U.lerp(0.22, day * L, k);
-      const bK = U.lerp(0.34, day * L, k);
+      const rK = U.lerp(0.24, day * L, k);
+      const gK = U.lerp(0.28, day * L, k);
+      const bK = U.lerp(0.42, day * L, k);
 
       let r = texData[ti] * rK;
       let g = texData[ti + 1] * gK;
@@ -369,6 +391,10 @@
   E.landPolygonsRaw = () => E._land || [];
   G.realGlobe = E;
 })(window.GEO);
+
+
+
+
 
 
 
