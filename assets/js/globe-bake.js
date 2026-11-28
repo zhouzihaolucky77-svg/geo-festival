@@ -388,9 +388,33 @@
 
     return { cx: c0.x, cy: c0.y, r: silR };
   };
+  /** 按经纬度取地表贴图颜色（供其他模型复用） */
+  E.sampleSurface = (lat, lon) => {
+    bakeSurface();
+    if (!texData) return '#3f7d54';
+    let u0 = Math.round(((lon + 180) / 360) * TW) % TW;
+    if (u0 < 0) u0 += TW;
+    let v0 = Math.round(((90 - lat) / 180) * (TH - 1));
+    v0 = U.clamp(v0, 0, TH - 1);
+    // 3×3 平均，避免逐面采样产生马赛克
+    let r = 0, g2 = 0, b = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      const vv = U.clamp(v0 + dy, 0, TH - 1);
+      for (let dx = -1; dx <= 1; dx++) {
+        let uu = u0 + dx;
+        if (uu < 0) uu += TW; else if (uu >= TW) uu -= TW;
+        const i = (vv * TW + uu) * 4;
+        r += texData[i]; g2 += texData[i + 1]; b += texData[i + 2]; n++;
+      }
+    }
+    return `rgb(${Math.round(r / n)},${Math.round(g2 / n)},${Math.round(b / n)})`;
+  };
+
   E.landPolygonsRaw = () => E._land || [];
   G.realGlobe = E;
 })(window.GEO);
+
+
 
 
 
