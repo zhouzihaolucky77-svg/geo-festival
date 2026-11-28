@@ -285,6 +285,188 @@
     return sec;
   };
 
+  /* ---------------- 页面：素材与工具 ---------------- */
+  const renderCredits = () => {
+    const sec = document.createElement('div');
+    sec.className = 'wrap';
+    sec.innerHTML = `
+      <div class="cr-hero">
+        <span class="cr-kicker">CREDITS · TOOLCHAIN</span>
+        <h1 class="cr-title">素材来源与<em>工具链</em></h1>
+        <p class="cr-sub">
+          这个平台没有使用任何框架、CDN 或第三方运行时。下面列出全部外部素材的出处与许可、
+          各项技术的实现方式，以及开发过程中 AI 工具参与的具体环节。
+        </p>
+        <div class="cr-metrics">
+          <div class="cr-metric"><b>0</b><span>运行时依赖</span></div>
+          <div class="cr-metric"><b>12</b><span>交互模型</span></div>
+          <div class="cr-metric"><b>3</b><span>外部素材来源</span></div>
+          <div class="cr-metric"><b>100%</b><span>离线可用</span></div>
+        </div>
+      </div>
+
+      <section class="cr-section">
+        <div class="cr-section-head">
+          <span class="cr-num">01</span>
+          <h2>数据与素材</h2>
+          <span class="cr-note">全部为可商用/公有领域素材</span>
+        </div>
+        <table class="cr-table">
+          <thead>
+            <tr><th>素材</th><th>来源</th><th>许可</th><th>用于</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>地球地表贴图</td>
+              <td>NASA Blue Marble<br><a href="https://visibleearth.nasa.gov/" target="_blank" rel="noopener">visibleearth.nasa.gov</a>（经 three.js 示例整理为等经纬投影）</td>
+              <td><span class="cr-lic pd">公有领域</span></td>
+              <td>三圈环流、地球公转、圈层外壳</td>
+            </tr>
+            <tr>
+              <td>行星表面贴图</td>
+              <td>Solar System Scope<br><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">solarsystemscope.com/textures</a></td>
+              <td><span class="cr-lic cc">CC BY 4.0</span></td>
+              <td>太阳系（太阳与八大行星）</td>
+            </tr>
+            <tr>
+              <td>大陆海岸线</td>
+              <td>Natural Earth 1:110m 陆地面<br><a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">naturalearthdata.com</a></td>
+              <td><span class="cr-lic pd">公有领域</span></td>
+              <td>圈层外壳、地球渲染</td>
+            </tr>
+            <tr>
+              <td>图标</td>
+              <td>手绘 SVG 路径，内联于页面</td>
+              <td><span class="cr-lic own">本项目原创</span></td>
+              <td>全站导航与卡片</td>
+            </tr>
+            <tr>
+              <td>其余全部图形</td>
+              <td>Canvas 2D 实时绘制</td>
+              <td><span class="cr-lic own">本项目原创</span></td>
+              <td>12 个模型、背景星空、HUD</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="cr-section">
+        <div class="cr-section-head">
+          <span class="cr-num">02</span>
+          <h2>技术实现</h2>
+          <span class="cr-note">原生 Canvas 2D，逐项自研</span>
+        </div>
+        <div class="cr-grid">
+          <div class="cr-card">
+            <h3><span class="cr-dot"></span>3D 渲染内核</h3>
+            <p>自写透视投影与球坐标轨道相机，包含背面剔除、画家算法深度排序与朗伯光照。
+               所有几何体（圆柱、圆锥、箭头、球、地形网格）都参与同一套排序。</p>
+          </div>
+          <div class="cr-card">
+            <h3><span class="cr-dot"></span>写实地球</h3>
+            <p>把等经纬贴图烘焙成 1536×768 图像，按当前俯仰角预计算
+               「屏幕像素 → 球面经纬 + 光照」查找表；每帧只做贴图采样，60 FPS。</p>
+          </div>
+          <div class="cr-card">
+            <h3><span class="cr-dot"></span>云层与风带</h3>
+            <p>云用各向异性噪声生成，按纬度带给出相反的漂移方向，
+               使相邻云带反向移动——风带边界因此肉眼可见。</p>
+          </div>
+          <div class="cr-card">
+            <h3><span class="cr-dot"></span>三维地形</h3>
+            <p>高斯山峰叠加分形噪声生成高程场，用 marching squares
+               提取等值线并直接贴在地表网格上；拖动山峰时同步重算。</p>
+          </div>
+          <div class="cr-card">
+            <h3><span class="cr-dot"></span>统一的交互层</h3>
+            <p>指针事件统一封装，兼容鼠标、触摸与不支持 PointerEvent 的内置浏览器；
+               滑块支持 ± 精调与 Shift 微调。</p>
+          </div>
+          <div class="cr-card">
+            <h3><span class="cr-dot"></span>部署方式</h3>
+            <p>纯静态文件，托管于 GitHub Pages；另提供单文件版本，
+               把 CSS、JS 与贴图全部内联，可离线双击运行。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="cr-section">
+        <div class="cr-section-head">
+          <span class="cr-num">03</span>
+          <h2>工具与协作</h2>
+          <span class="cr-note">哪些由人完成，哪些由 AI 协助</span>
+        </div>
+        <div class="cr-grid">
+          <div class="cr-card">
+            <h3><span class="cr-dot"></span>开发环境</h3>
+            <ul>
+              <li>浏览器：Chrome / Edge（桌面与移动）</li>
+              <li>编辑器：以自然语言描述需求生成代码</li>
+              <li>验证：无头浏览器自动截图 + 逐页回归</li>
+            </ul>
+          </div>
+          <div class="cr-card">
+            <h3><span class="cr-dot"></span>AI 协作</h3>
+            <ul>
+              <li><b>DeepSeek</b>：代码生成、问题排查、配色与文案建议</li>
+              <li>提交前由作者逐条核对学科表述</li>
+              <li>AI 产出的内容不直接采纳，均经人工验收</li>
+            </ul>
+          </div>
+          <div class="cr-card">
+            <h3><span class="cr-dot"></span>作者负责</h3>
+            <ul>
+              <li>12 个模型的知识点梳理与教学逻辑</li>
+              <li>每个模型交互方式的选择</li>
+              <li>地理原理与数值的准确性审核</li>
+              <li>多设备实测与问题记录</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="cr-section">
+        <div class="cr-section-head">
+          <span class="cr-num">04</span>
+          <h2>版本记录</h2>
+          <span class="cr-note">从骨架到写实</span>
+        </div>
+        <div class="cr-timeline">
+          <div class="cr-tl-item done">
+            <span class="cr-tl-ver">v0.1</span><b>平台骨架</b>
+            <p>路由、首页、12 个模型空壳与统一交互框架。</p>
+          </div>
+          <div class="cr-tl-item done">
+            <span class="cr-tl-ver">v1.0</span><b>12 个交互模型完成</b>
+            <p>全部模型可运行，无第三方依赖，可离线打开。</p>
+          </div>
+          <div class="cr-tl-item done">
+            <span class="cr-tl-ver">v1.2</span><b>署名与上线</b>
+            <p>新增作品署名、创作团队页，部署至 GitHub Pages。</p>
+          </div>
+          <div class="cr-tl-item done">
+            <span class="cr-tl-ver">v1.4</span><b>3D 化</b>
+            <p>自研 3D 内核；三圈环流、等高线地形、地球圈层改为三维。</p>
+          </div>
+          <div class="cr-tl-item done">
+            <span class="cr-tl-ver">v1.6</span><b>写实化</b>
+            <p>接入卫星地球贴图、真实行星贴图、动态云层与地震波剖面。</p>
+          </div>
+          <div class="cr-tl-item done">
+            <span class="cr-tl-ver">v1.8</span><b>美术重制</b>
+            <p>喀斯特改为地质剖面风格，圈层结构加入速度曲线与深度探针。</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="cr-foot">
+        <b>使用说明：</b>本平台为教学演示作品，模型中的尺度、比例与速度为示意性简化，
+        不作为精确测量依据。外部素材均标注来源与许可；如用于公开发布，请保留本页的署名信息。
+      </div>
+    `;
+    return sec;
+  };
+
   /* ---------------- 页面：关于 ---------------- */
   const renderAbout = () => {
     const sec = document.createElement('div');
@@ -381,6 +563,7 @@
         </div>
 
         <h2>素材来源</h2>
+        <p style="margin-bottom:14px">完整的素材清单、许可、技术栈与版本记录，见 <a href="#/credits" style="color:#7dd3fc">素材与工具</a> 页面。</p>
         <ul>
           <li><strong>地球地表贴图</strong>：NASA Blue Marble（公有领域），经 three.js 示例项目整理为等经纬投影</li>
           <li><strong>行星贴图</strong>：Solar System Scope（<a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener" style="color:#7dd3fc">solarsystemscope.com</a>，CC BY 4.0）</li>
@@ -510,6 +693,9 @@
     } else if (parts[0] === 'about') {
       view = renderAbout();
       navName = 'about';
+    } else if (parts[0] === 'credits') {
+      view = renderCredits();
+      navName = 'credits';
     } else if (parts[0] === 'model' && parts[1]) {
       view = renderModel(parts[1]);
       navName = 'models';
@@ -524,7 +710,11 @@
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 
     const m = parts[0] === 'model' ? G.modelById(parts[1]) : null;
-    document.title = m ? `${m.title} · ${G.site.title}` : `${G.site.title}`;
+    if (m) document.title = `${m.title} · ${G.site.title}`;
+    else if (parts[0] === 'credits') document.title = `素材与工具 · ${G.site.title}`;
+    else if (parts[0] === 'about') document.title = `关于 · ${G.site.title}`;
+    else if (parts[0] === 'models') document.title = `全部模型 · ${G.site.title}`;
+    else document.title = G.site.title;
   };
 
   window.addEventListener('hashchange', route);
@@ -606,6 +796,9 @@
   G.route = route;
   G.toast = toast;
 })(window.GEO);
+
+
+
 
 
 
