@@ -77,7 +77,7 @@
     const accent = ctxInfo.accent;
     const { box, shell } = U.stageShell(root, {
       accent,
-      hint: '拖动旋转视角 · 滚轮/双指缩放',
+      hint: '拖动旋转视角 · 双指/滑块缩放',
       hintRight: '天体大小为示意 · 距离可切换'
     });
 
@@ -417,6 +417,13 @@
     };
 
     box.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey && !e.metaKey) {
+        const d = e.deltaMode === 1 ? e.deltaY * 16
+                : e.deltaMode === 2 ? e.deltaY * window.innerHeight
+                : e.deltaY;
+        window.scrollBy(0, d);
+        return;
+      }
       e.preventDefault();
       zoom = U.clamp(zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.45, 4.0);
     }, { passive: false });
