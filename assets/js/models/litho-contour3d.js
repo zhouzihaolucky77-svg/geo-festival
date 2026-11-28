@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
    模型 08 · 等高线与地形（3D 地表版）
    三维地形网格 + 贴地等高线 + 剖面
    ========================================================= */
@@ -35,7 +35,7 @@
       hintRight: '3D 地形视图'
     });
 
-    const cam = { yaw: 0.7, pitch: 0.62, dist: 3.4 };
+    const cam = { yaw: 0.7, pitch: 0.58, dist: 2.85 };
     let peaks = BASE_PEAKS.map((p) => ({ ...p }));
     let selected = 0;
     let interval = 50;
@@ -44,9 +44,9 @@
     let spin = true;
     let probe = null;
 
-    const COLS = 72, ROWS = 52;
+    const COLS = 96, ROWS = 68;
     const SIZE = 2.0;
-    const HEIGHT = 0.85;
+    const HEIGHT = 0.80;
 
     const height = (u, v) => {
       let h = 0.05;
@@ -120,6 +120,7 @@
       return segs;
     };
 
+    let c0ctx = true;
     const draw = (c, w, h, t) => {
       const dt = 1 / 60;
       if (spin) cam.yaw += dt * 0.12;
@@ -134,8 +135,43 @@
       const cm = T.camera({ ...cam, target: T.v3(0, HEIGHT * 0.35, 0) });
       T.starfield(c, cm, w, h, 5, 130);
 
+      // 海平面（半透明水面，衬托地形）
+      const waterY = -0.004;
+      const wq = [
+        T.v3(-SIZE * 0.62, waterY, -SIZE * 0.62),
+        T.v3(SIZE * 0.62, waterY, -SIZE * 0.62),
+        T.v3(SIZE * 0.62, waterY, SIZE * 0.62),
+        T.v3(-SIZE * 0.62, waterY, SIZE * 0.62)
+      ];
+      const wqP = wq.map((p) => T.project(cm, p, w, h));
+      if (wqP.every((q) => q.on)) {
+        c.save();
+        c.beginPath();
+        c.moveTo(wqP[0].x, wqP[0].y);
+        for (let i = 1; i < 4; i++) c.lineTo(wqP[i].x, wqP[i].y);
+        c.closePath();
+        const wg = c.createRadialGradient(wqP[0].x, wqP[0].y, 0, wqP[2].x, wqP[2].y, SIZE * 60);
+        wg.addColorStop(0, 'rgba(30,90,140,.55)');
+        wg.addColorStop(1, 'rgba(8,26,44,.75)');
+        c.fillStyle = wg;
+        c.fill();
+        c.strokeStyle = 'rgba(120,200,255,.18)';
+        c.lineWidth = 1;
+        c.stroke();
+        c.restore();
+      }
+
       // 地形
       T.drawFaces(c, cm, w, h, faces);
+
+      // 边缘雾化（增强纵深）
+      if (c0ctx) {
+        const fog = c.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.18, w * 0.5, h * 0.5, Math.max(w, h) * 0.62);
+        fog.addColorStop(0, 'rgba(6,10,20,0)');
+        fog.addColorStop(1, 'rgba(6,10,20,.55)');
+        c.fillStyle = fog;
+        c.fillRect(0, 0, w, h);
+      }
 
       // 等高线
       if (showLines) {
@@ -325,3 +361,5 @@
     return { destroy() { clearInterval(iv); stage.destroy(); } };
   };
 })(window.GEO);
+
+
