@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
    模型 01 · 太阳系与天体系统
    ========================================================= */
 (function (G) {
@@ -19,6 +19,60 @@
 
   G.models_impl = G.models_impl || {};
 
+  /* 行星贴图集：4 列 × 3 行，每格 384×192，顺序与 PLANETS 一致 */
+  const ATLAS_COLS = 4, ATLAS_CW = 384, ATLAS_CH = 192;
+  const ATLAS_INDEX = [1, 2, 3, 4, 5, 6, 7, 8];   // 水星…海王星（0 号是太阳）
+  let atlasImg = null;
+  (function loadAtlas() {
+    const im = new Image();
+    im.onload = () => { atlasImg = im; };
+    im.src = 'assets/img/planets.jpg';
+  })();
+
+  /** 画一个有贴图的球体 */
+  const drawTexturedBall = (c, x, y, r, cell, spin, lightDX, lightDY, fallbackColor) => {
+    if (!atlasImg || r < 2.2) {
+      const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+      g.addColorStop(0, U.mix(fallbackColor, '#ffffff', 0.55));
+      g.addColorStop(0.55, fallbackColor);
+      g.addColorStop(1, U.mix(fallbackColor, '#000000', 0.55));
+      c.fillStyle = g;
+      c.beginPath(); c.arc(x, y, r, 0, U.TAU); c.fill();
+      return;
+    }
+    const sx = (cell % ATLAS_COLS) * ATLAS_CW;
+    const sy = Math.floor(cell / ATLAS_COLS) * ATLAS_CH;
+    const tw = r * 4, th = r * 2;
+
+    c.save();
+    c.beginPath(); c.arc(x, y, r, 0, U.TAU); c.clip();
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    const ox = -(((spin % 1) + 1) % 1) * tw;
+    c.drawImage(atlasImg, sx, sy, ATLAS_CW, ATLAS_CH, x - r + ox, y - r, tw, th);
+    c.drawImage(atlasImg, sx, sy, ATLAS_CW, ATLAS_CH, x - r + ox + tw, y - r, tw, th);
+
+    const g = c.createRadialGradient(
+      x + lightDX * r * 0.45, y + lightDY * r * 0.45, r * 0.06,
+      x, y, r * 1.18
+    );
+    g.addColorStop(0, 'rgba(255,255,255,.22)');
+    g.addColorStop(0.45, 'rgba(255,255,255,.02)');
+    g.addColorStop(0.72, 'rgba(0,0,0,.30)');
+    g.addColorStop(1, 'rgba(0,0,0,.86)');
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+    c.restore();
+
+    c.save();
+    c.globalAlpha = 0.35;
+    c.strokeStyle = U.rgba(fallbackColor, 0.9);
+    c.lineWidth = Math.max(0.6, r * 0.045);
+    c.beginPath(); c.arc(x, y, r, 0, U.TAU); c.stroke();
+    c.restore();
+  };
+
+
   G.models_impl['solar-system'] = function (root, ctxInfo) {
     const accent = ctxInfo.accent;
     const { box, shell } = U.stageShell(root, {
@@ -29,7 +83,7 @@
 
     let rot = -0.42;        // 视角旋转
     let tilt = 0.62;        // 视角俯仰（弧度，0=俯视）
-    let zoom = 1;
+    let zoom = 1.15;
     let speed = 1;          // 时间倍速
     let showOrbit = true;
     let showLabel = true;
@@ -129,12 +183,17 @@
       c.fillStyle = glow;
       c.beginPath(); c.arc(sun.x, sun.y, sunR * 6.5, 0, U.TAU); c.fill();
 
-      const core = c.createRadialGradient(sun.x - sunR * 0.3, sun.y - sunR * 0.3, sunR * 0.1, sun.x, sun.y, sunR);
-      core.addColorStop(0, '#fffbe8');
-      core.addColorStop(0.5, '#ffd766');
-      core.addColorStop(1, '#ff9f2e');
+      drawTexturedBall(c, sun.x, sun.y, sunR, 0, elapsed * 0.05, 0, 0, '#ffb547');
+      // 叠加暖色辉光，保持"燃烧"感
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      const core = c.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, sunR * 1.15);
+      core.addColorStop(0, 'rgba(255,246,214,.55)');
+      core.addColorStop(0.55, 'rgba(255,196,90,.22)');
+      core.addColorStop(1, 'rgba(255,150,40,0)');
       c.fillStyle = core;
-      c.beginPath(); c.arc(sun.x, sun.y, sunR, 0, U.TAU); c.fill();
+      c.beginPath(); c.arc(sun.x, sun.y, sunR * 1.15, 0, U.TAU); c.fill();
+      c.restore();
 
       if (showLabel) {
         U.text(c, '太阳', sun.x, sun.y + sunR + 13, { size: 11.5, color: 'rgba(255,214,120,.9)', align: 'center', weight: 600, shadow: 6 });
@@ -144,20 +203,14 @@
       const minR = 2.2;
       for (const o of sorted) {
         const pr = project(o.x, o.y, 0, w, h, camBase);
-        const trueR = Math.pow(o.p.r / 6371, 0.38) * Math.min(w, h) * 0.0125;
+        const trueR = Math.pow(o.p.r / 6371, 0.42) * Math.min(w, h) * 0.019;
         const rr = Math.max(minR, trueR * pr.scale);
 
-        // 光晕
-        c.save();
-        c.shadowColor = U.rgba(o.p.color, 0.85);
-        c.shadowBlur = rr * 3.2;
-        const g = c.createRadialGradient(pr.x - rr * 0.35, pr.y - rr * 0.35, rr * 0.1, pr.x, pr.y, rr);
-        g.addColorStop(0, U.mix(o.p.color, '#ffffff', 0.55));
-        g.addColorStop(0.55, o.p.color);
-        g.addColorStop(1, U.mix(o.p.color, '#000000', 0.55));
-        c.fillStyle = g;
-        c.beginPath(); c.arc(pr.x, pr.y, rr, 0, U.TAU); c.fill();
-        c.restore();
+        // 朝向太阳的方向 + 自转相位
+        const sdx = sun.x - pr.x, sdy = sun.y - pr.y;
+        const sl = Math.hypot(sdx, sdy) || 1;
+        const spin = elapsed * (0.045 + o.i * 0.011) + o.i * 0.17;
+        drawTexturedBall(c, pr.x, pr.y, rr, ATLAS_INDEX[o.i], spin, sdx / sl, sdy / sl, o.p.color);
 
         // 土星环
         if (o.p.ring && rr > 3) {
@@ -193,6 +246,26 @@
           });
           c.restore();
         }
+      }
+
+      // 选中行星放大预览（左上角）
+      {
+        const pv = PLANETS[selected];
+        const px0 = 74, py0 = 92, pr0 = 38;
+        // 底光
+        const halo = c.createRadialGradient(px0, py0, pr0 * 0.8, px0, py0, pr0 * 2.1);
+        halo.addColorStop(0, U.rgba(pv.color, 0.28));
+        halo.addColorStop(1, U.rgba(pv.color, 0));
+        c.fillStyle = halo;
+        c.beginPath(); c.arc(px0, py0, pr0 * 2.1, 0, U.TAU); c.fill();
+
+        drawTexturedBall(c, px0, py0, pr0, ATLAS_INDEX[selected], elapsed * 0.14, -0.55, -0.55, pv.color);
+        U.text(c, pv.name, px0, py0 + pr0 + 18, {
+          size: 12, align: 'center', color: '#fff', weight: 700, shadow: 6
+        });
+        U.text(c, pv.en, px0, py0 + pr0 + 33, {
+          size: 9, align: 'center', color: 'rgba(160,185,220,.8)'
+        });
       }
 
       // 左下角信息
@@ -315,3 +388,8 @@
     };
   };
 })(window.GEO);
+
+
+
+
+
