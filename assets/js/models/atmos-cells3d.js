@@ -96,37 +96,19 @@
       // 大气层外辉光
       E.atmosphere(c, cm, w, h, R, 'rgba(96,190,255,', 1.15);
 
-      /* ---- 地球 ---- */
-      E.globe(c, cm, w, h, {
-        radius: R,
-        lightDir: LIGHT,
-        segLat: wide ? 52 : 34,
-        segLon: wide ? 104 : 64,
-        polygonLand: false,
-        land: '#3f7d54', sea: '#123a63', ice: '#dbe8f2'
-      });
-
-      // 云层
-      if (showClouds) {
-        E.clouds(c, cm, w, h, R, {
-          stepLat: wide ? 5 : 7,
-          stepLon: wide ? 5 : 7,
-          threshold: 0.14,
-          alpha: 0.22
-        });
-      }
+      /* ---- 地球：烘焙贴图 + 逐像素采样 ---- */
+      E.drawRealistic(c, cm, w, h, R, { sample: wide ? 470 : 260 });
 
       // 海面高光
-      E.specular(c, cm, w, h, R, LIGHT, 0.55);
+      E.specular(c, cm, w, h, R, LIGHT, 0.5);
 
-      // 经纬网
-      E.graticule3(c, cm, w, h, R * 1.003, { stepLat: 30, stepLon: 30, color: 'rgba(150,215,255,.10)' });
-
+      // 经纬网（只画正面）
+      E.graticule3(c, cm, w, h, R * 1.002, { stepLat: 30, stepLon: 30, color: 'rgba(150,215,255,.10)' });
       /* ---- 气压带 ---- */
       for (const b of BELTS) {
         const col = b.type === 'low' ? '#ff5f6d' : '#4da3ff';
         const faces = T.sphereFaces(R * 1.006, 60, 2, () => col, LIGHT, {
-          startLat: b.lat - b.half, endLat: b.lat + b.half, alpha: 0.26, unlit: true
+          startLat: b.lat - b.half, endLat: b.lat + b.half, alpha: 0.13, unlit: true
         });
         T.drawFaces(c, cm, w, h, T.cullFaces(faces, cm));
         for (const edge of [b.lat - b.half, b.lat + b.half]) {
@@ -334,6 +316,10 @@
     return { destroy() { stage.destroy(); } };
   };
 })(window.GEO);
+
+
+
+
 
 
 
