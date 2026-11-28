@@ -3259,7 +3259,18 @@ window.GEO = window.GEO || {};
   };
 
   T.wheelZoom = (state, box, min = 1.4, max = 9) => {
+    // 只有在按住 Ctrl/⌘ 时才缩放；否则让页面正常滚动，
+    // 避免鼠标停在画布上时整个网页滚不动
     box.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey && !e.metaKey) {
+        // 画布外层是 overflow:hidden，浏览器不会把滚轮传给页面，
+        // 这里手动滚，保证鼠标停在画布上也能正常翻页
+        const d = e.deltaMode === 1 ? e.deltaY * 16
+                : e.deltaMode === 2 ? e.deltaY * window.innerHeight
+                : e.deltaY;
+        window.scrollBy(0, d);
+        return;
+      }
       e.preventDefault();
       state.dist = U.clamp(state.dist * (e.deltaY > 0 ? 1.08 : 0.92), min, max);
     }, { passive: false });
@@ -4243,7 +4254,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     const accent = ctxInfo.accent;
     const { box, shell } = U.stageShell(root, {
       accent,
-      hint: '拖动旋转视角 · 滚轮/双指缩放',
+      hint: '拖动旋转视角 · 双指/滑块缩放',
       hintRight: '天体大小为示意 · 距离可切换'
     });
 
@@ -4583,6 +4594,13 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     };
 
     box.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey && !e.metaKey) {
+        const d = e.deltaMode === 1 ? e.deltaY * 16
+                : e.deltaMode === 2 ? e.deltaY * window.innerHeight
+                : e.deltaY;
+        window.scrollBy(0, d);
+        return;
+      }
       e.preventDefault();
       zoom = U.clamp(zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.45, 4.0);
     }, { passive: false });
@@ -5455,7 +5473,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     const accent = ctxInfo.accent;
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
-      hint: '拖动旋转 · 滚轮缩放 · 点击圈层 · 拖动深度指针',
+      hint: '拖动旋转 · Ctrl+滚轮缩放 · 点击圈层 · 拖动深度指针',
       hintRight: '3D 剖切 + 地震波'
     });
 
@@ -5718,7 +5736,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
       /* ---- HUD ---- */
       U.text(c, '地球圈层 · 三维剖切', 16, 22, { size: 12.5, weight: 700, color: '#e8f0ff' });
-      U.text(c, '拖动旋转 · 滚轮缩放 · 点击圈层', 16, 40, { size: 9.5, color: 'rgba(140,168,210,.8)' });
+      U.text(c, '拖动旋转 · Ctrl+滚轮缩放 · 点击圈层', 16, 40, { size: 9.5, color: 'rgba(140,168,210,.8)' });
 
       const L = LAYERS.find((x) => x.id === selected) || LAYERS[1];
       const bw = Math.min(250, sceneW - 32);
@@ -5739,7 +5757,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       });
 
       if (!wide) {
-        U.text(c, '拖动旋转 · 滚轮缩放', w - 16, h - 14, {
+        U.text(c, '拖动旋转 · Ctrl+滚轮缩放', w - 16, h - 14, {
           size: 9, align: 'right', color: 'rgba(140,168,210,.55)'
         });
       }
@@ -6719,7 +6737,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     const accent = ctxInfo.accent;
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
-      hint: '拖动旋转地球 · 滚轮缩放 · 点击环流圈切换',
+      hint: '拖动旋转地球 · Ctrl+滚轮缩放 · 点击环流圈切换',
       hintRight: '3D 实时光照'
     });
 
@@ -6937,7 +6955,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
         });
       }
 
-      U.text(c, '拖动旋转 · 滚轮缩放', w - 16, h - 14, {
+      U.text(c, '拖动旋转 · Ctrl+滚轮缩放', w - 16, h - 14, {
         size: 9, align: 'right', color: 'rgba(140,168,210,.55)'
       });
     };
@@ -6945,6 +6963,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     /* ---- 交互 ---- */
     let dragging = false;
     let moved = 0;
+    let sTiltRef = null;
     const stage = U.stage(box, draw, {
       pointer: true,
       onPointer: (type, x, y, e, dx, dy) => {
@@ -6953,10 +6972,12 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
           moved = 0;
         } else if (type === 'drag' && dragging) {
           moved += Math.abs(dx) + Math.abs(dy);
-          cam.yaw -= dx * 0.0085;
-          cam.pitch = U.clamp(cam.pitch + dy * 0.006, -1.25, 1.25);
+          cam.yaw -= dx * 0.0095;
+          cam.pitch = U.clamp(cam.pitch + dy * 0.0065, -1.25, 1.25);
           autoSpin = false;
           if (tgSpin && tgSpin.set) tgSpin.set(false);
+          // 同步滑块，防止之后拖动滑块把视角「拉回去」
+          if (sTiltRef && sTiltRef.set) sTiltRef.set(Math.round(U.deg(cam.pitch)));
         } else if (type === 'up') {
           // 轻点（几乎没移动）才算选择，拖动一律只旋转
           if (moved < 7) {
@@ -7014,6 +7035,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       format: (v) => v + '°', accent,
       onInput: (v) => { cam.pitch = U.rad(v); }
     });
+    sTiltRef = sTilt;
     const sCloud = U.slider({
       label: '云层移动速度', min: 0, max: 3, step: 0.1, value: 1,
       format: (v) => v.toFixed(1) + ' ×', accent,
@@ -7024,6 +7046,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     resetBtn.addEventListener('click', () => {
       cam.yaw = 0.9; cam.pitch = 0.26; cam.dist = 2.75;
       autoSpin = true; tgSpin.set(true);
+      if (sTiltRef && sTiltRef.set) sTiltRef.set(15);
       sTilt.set(15);
     });
     const rowReset = U.el('div', 'ctrl');
@@ -7446,7 +7469,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     const accent = ctxInfo.accent;
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
-      hint: '拖动旋转地形 · 滚轮缩放 · 点击地表读取海拔',
+      hint: '拖动旋转地形 · Ctrl+滚轮缩放 · 点击地表读取海拔',
       hintRight: '3D 地形视图'
     });
 
@@ -7661,7 +7684,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       U.text(c, `等高距 ${interval} m ｜ 网格 ${COLS}×${ROWS} ｜ 最高 ${Math.round(maxH)} m`, 16, 40, {
         size: 9.5, color: 'rgba(140,168,210,.8)'
       });
-      U.text(c, '拖动旋转 · 滚轮缩放', w - 16, h - 14, {
+      U.text(c, '拖动旋转 · Ctrl+滚轮缩放', w - 16, h - 14, {
         size: 9, align: 'right', color: 'rgba(140,168,210,.55)'
       });
 
