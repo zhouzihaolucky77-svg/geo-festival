@@ -46,7 +46,8 @@
 
     const cam = { yaw: 0.9, pitch: 0.26, dist: 2.75 };
     const LIGHT = T.norm(T.v3(-0.62, 0.42, 0.66));
-    let rot = true;
+    let rot = true;          // 物理：地球是否自转（决定地转偏向力）
+    let autoSpin = true;     // 动画：视角是否自动旋转
     let showWind = true;
     let showClouds = true;
     let cloudSpeed = 1;
@@ -78,7 +79,7 @@
     const draw = (c, w, h, t) => {
       const dt = lastT ? Math.min(0.05, t - lastT) : 0.016;
       lastT = t;
-      if (rot) cam.yaw += dt * 0.09;
+      if (autoSpin) cam.yaw += dt * 0.09;
       spin = U.deg(cam.yaw);
       camObj = T.camera(cam);
       const cm = camObj;
@@ -258,10 +259,10 @@
           }
           dragging = true;
         } else if (type === 'drag' && dragging) {
-          cam.yaw -= dx * 0.007;
-          cam.pitch = U.clamp(cam.pitch + dy * 0.005, -1.25, 1.25);
-          rot = false;
-          tgRot.set(false);
+          cam.yaw -= dx * 0.0085;
+          cam.pitch = U.clamp(cam.pitch + dy * 0.006, -1.25, 1.25);
+          autoSpin = false;
+          tgSpin.set(false);
         } else if (type === 'up') {
           dragging = false;
         } else if (type === 'move') {
@@ -278,8 +279,12 @@
     /* ---- 控制区 ---- */
     const ctrls = U.el('div', 'controls');
     const tgRot = U.toggle({
-      label: '地球自转', value: true, accent,
+      label: '地球自转（地转偏向力）', value: true, accent,
       onChange: (v) => { rot = v; }
+    });
+    const tgSpin = U.toggle({
+      label: '视角自动旋转', value: true, accent,
+      onChange: (v) => { autoSpin = v; }
     });
     const tgWind = U.toggle({
       label: '显示风带箭头', value: true, accent,
@@ -308,7 +313,20 @@
       format: (v) => v.toFixed(1) + ' ×', accent,
       onInput: (v) => { cloudSpeed = v; }
     });
-    ctrls.append(tgRot.el, tgWind.el, tgCloud.el, sCloud.el, cellSeg.el, sTilt.el);
+    const resetBtn = U.el('button', 'filter-btn', '↺ 重置视角');
+    resetBtn.type = 'button';
+    resetBtn.addEventListener('click', () => {
+      cam.yaw = 0.9; cam.pitch = 0.26; cam.dist = 2.75;
+      autoSpin = true; tgSpin.set(true);
+      sTilt.set(15);
+    });
+    const rowReset = U.el('div', 'ctrl');
+    rowReset.append(U.el('div', 'ctrl-label', '<span>视角</span>'));
+    const rowBtn = U.el('div', 'btn-row');
+    rowBtn.append(resetBtn);
+    rowReset.append(rowBtn);
+
+    ctrls.append(tgRot.el, tgSpin.el, tgWind.el, tgCloud.el, sCloud.el, cellSeg.el, rowReset, sTilt.el);
     shell.append(ctrls);
 
     shell.append(U.legend([
@@ -327,6 +345,8 @@
     return { destroy() { stage.destroy(); } };
   };
 })(window.GEO);
+
+
 
 
 
