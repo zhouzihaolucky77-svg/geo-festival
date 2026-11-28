@@ -59,7 +59,7 @@
     const accent = ctxInfo.accent;
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
-      hint: '拖动旋转 · 滚轮缩放 · 点击圈层 · 拖动深度指针',
+      hint: '拖动旋转 · Ctrl+滚轮缩放 · 点击圈层 · 拖动深度指针',
       hintRight: '3D 剖切 + 地震波'
     });
 
@@ -322,7 +322,7 @@
 
       /* ---- HUD ---- */
       U.text(c, '地球圈层 · 三维剖切', 16, 22, { size: 12.5, weight: 700, color: '#e8f0ff' });
-      U.text(c, '拖动旋转 · 滚轮缩放 · 点击圈层', 16, 40, { size: 9.5, color: 'rgba(140,168,210,.8)' });
+      U.text(c, '拖动旋转 · Ctrl+滚轮缩放 · 点击圈层', 16, 40, { size: 9.5, color: 'rgba(140,168,210,.8)' });
 
       const L = LAYERS.find((x) => x.id === selected) || LAYERS[1];
       const bw = Math.min(250, sceneW - 32);
@@ -343,7 +343,7 @@
       });
 
       if (!wide) {
-        U.text(c, '拖动旋转 · 滚轮缩放', w - 16, h - 14, {
+        U.text(c, '拖动旋转 · Ctrl+滚轮缩放', w - 16, h - 14, {
           size: 9, align: 'right', color: 'rgba(140,168,210,.55)'
         });
       }
