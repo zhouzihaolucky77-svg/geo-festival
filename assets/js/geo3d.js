@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
    地球与地形的 3D 公共绘制
    依赖 lib3d.js（G.td）
    ========================================================= */
@@ -43,7 +43,7 @@
   /** 点是否在陆地上（奇数射线法 + 极点特判 + 网格缓存） */
   const cache = new Map();
   E.isLand = (lat, lon) => {
-    const key = Math.round(lat / 2) + ',' + Math.round(lon / 2);
+    const key = Math.round(lat) + ',' + Math.round(lon);
     if (cache.has(key)) return cache.get(key);
     let inside = false;
     for (const poly of LAND) {
@@ -74,16 +74,48 @@
     const segLon = o.segLon ?? 56;
     const light = o.lightDir || T.norm(T.v3(-0.6, 0.5, 0.85));
 
+    // 程序化地表纹理：让大陆与海洋不再是一块纯色
     const colorFn = (lat, lon) => {
-      const isLand = E.isLand(lat, lon);
-      const polar = Math.abs(lat) > 68;
-      if (polar) return o.ice || '#cdd9e4';
-      if (isLand) {
-        // 高原/沙漠略带暖色
-        const dry = (lat > 15 && lat < 35 && lon > -20 && lon < 60) || (lat < -20 && lat > -32 && lon > 115 && lon < 145);
-        return dry ? (o.desert || '#b9a06a') : (o.land || '#3f7d54');
+      const n1 = U.fbm(lon * 0.055 + 13.2, lat * 0.055 + 5.7, 4);
+      const n2 = U.fbm(lon * 0.19 + 3.1, lat * 0.19 + 9.4, 3);
+      const n3 = U.fbm(lon * 0.42, lat * 0.42, 2);
+      // 海岸线抗锯齿：多点采样求陆地占比
+      const d0 = 0.9;
+      let landFrac = 0;
+      landFrac += E.isLand(lat, lon) ? 0.4 : 0;
+      landFrac += E.isLand(lat + d0, lon) ? 0.15 : 0;
+      landFrac += E.isLand(lat - d0, lon) ? 0.15 : 0;
+      landFrac += E.isLand(lat, lon + d0) ? 0.15 : 0;
+      landFrac += E.isLand(lat, lon - d0) ? 0.15 : 0;
+      const isLand = landFrac > 0.5;
+
+      // 极地冰盖（边缘做噪声扰动，避免生硬的圆）
+      const iceEdge = 66 + n1 * 7;
+      if (Math.abs(lat) > iceEdge) {
+        const k = U.clamp((Math.abs(lat) - iceEdge) / 12, 0, 1);
+        return U.mix('#b9cfe0', '#f2f8ff', k * 0.9 + n2 * 0.1);
       }
-      return o.sea || '#123a63';
+
+      // 若启用多边形陆地，球面只画海洋底色（陆地稍后叠加）
+      if (isLand && o.polygonLand !== false) return '#0d2d47';
+
+      if (isLand) {
+        const dry = (lat > 13 && lat < 36 && lon > -18 && lon < 62) ||
+                    (lat > -33 && lat < -19 && lon > 113 && lon < 146) ||
+                    (lat > 35 && lat < 50 && lon > 55 && lon < 110);
+        const alt = U.clamp(n2 * 0.5 + 0.5, 0, 1);
+        let base;
+        if (dry) base = U.mix('#b8894f', '#e0c289', alt);
+        else {
+          base = U.mix('#2f6b3f', '#7f9a4a', U.clamp(alt * 1.2, 0, 1));
+          base = U.mix(base, '#a08b5f', U.clamp((alt - 0.72) * 3, 0, 1));
+        }
+        return U.mix(base, n3 > 0 ? '#000000' : '#ffffff', Math.abs(n3) * 0.045);
+      }
+
+      // 海洋：近岸浅、深海暗
+      const deep = U.clamp(0.52 + n1 * 0.40 + n2 * 0.10, 0, 1);
+      return U.mix('#2278a6', '#061d33', deep);
     };
 
     let faces = T.sphereFaces(R, segLon, segLat, colorFn, light, {
@@ -99,15 +131,15 @@
       const sun = T.norm(o.sunDir);
       for (const f of faces) {
         const d = T.dot(f.normal, sun);
-        if (d < 0) {
-          const c = U.hex2rgb(f.color);
-          // 暗面：压暗并偏冷
-          f.color = `rgb(${Math.round(c.r * 0.22 + 4)},${Math.round(c.g * 0.26 + 7)},${Math.round(c.b * 0.34 + 14)})`;
-        } else {
-          const c = U.hex2rgb(f.color);
-          const k = 0.75 + 0.45 * d;
-          f.color = `rgb(${Math.min(255, c.r * k) | 0},${Math.min(255, c.g * k) | 0},${Math.min(255, c.b * k) | 0})`;
-        }
+        const c = U.hex2rgb(f.color);
+        // 晨昏线做平滑过渡，避免生硬的切口
+        const k = U.smooth(U.clamp((d + 0.18) / 0.5, 0, 1));
+        const day = 0.72 + 0.50 * Math.max(0, d);
+        const nightK = 0.20;
+        const r = U.lerp(c.r * nightK + 3, c.r * day, k);
+        const g = U.lerp(c.g * nightK + 6, c.g * day, k);
+        const b = U.lerp(c.b * nightK + 12, c.b * day, k);
+        f.color = `rgb(${Math.min(255, r) | 0},${Math.min(255, g) | 0},${Math.min(255, b) | 0})`;
       }
     }
 
@@ -135,6 +167,147 @@
     ctx.beginPath();
     ctx.arc(c.x, c.y, edge * 1.28, 0, U.TAU);
     ctx.fill();
+    ctx.restore();
+  };
+
+  /**
+   * 把大陆轮廓投影为平滑多边形（解决逐格判断造成的锯齿）
+   * 背面顶点会被压到视野边缘，再整体裁剪到球面圆内
+   */
+  E.landPolygons = (ctx, cam, w, h, R, opt = {}) => {
+    const c0 = T.project(cam, T.v3(0, 0, 0), w, h);
+    if (!c0.on) return;
+    const rim = c0.scale * R;
+    const toEye = T.norm(cam.eye);
+    const light = opt.lightDir || T.norm(T.v3(-0.6, 0.5, 0.8));
+    const landCol = opt.land || '#3f7d54';
+    const desertCol = opt.desert || '#a98a54';
+
+    const front = (p) => T.dot(T.norm(p), toEye) > 0;
+    // 求边与地平线的交点（二分）
+    const horizon = (a, b) => {
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) / 2;
+        const p = T.v3(U.lerp(a.x, b.x, mid), U.lerp(a.y, b.y, mid), U.lerp(a.z, b.z, mid));
+        if (front(p)) lo = mid; else hi = mid;
+      }
+      const p = T.v3(U.lerp(a.x, b.x, lo), U.lerp(a.y, b.y, lo), U.lerp(a.z, b.z, lo));
+      return T.mul(T.norm(p), R);
+    };
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(c0.x, c0.y, rim, 0, U.TAU);
+    ctx.clip();
+
+    for (let pi = 0; pi < LAND.length; pi++) {
+      const poly = LAND[pi];
+      const verts = poly.map(([lat, lon]) => E.latLonToPoint(lat, lon, R));
+      const frontFlags = verts.map(front);
+      if (!frontFlags.some(Boolean)) continue;
+
+      // 构建裁剪后的路径
+      const clipped = [];
+      const N = verts.length;
+      for (let i = 0; i < N; i++) {
+        const a = verts[i], b = verts[(i + 1) % N];
+        const fa = frontFlags[i], fb = frontFlags[(i + 1) % N];
+        if (fa) clipped.push(a);
+        if (fa !== fb) clipped.push(horizon(a, b));
+      }
+      if (clipped.length < 3) continue;
+
+      const pts = clipped.map((p) => T.project(cam, p, w, h)).filter((q) => q.on);
+      if (pts.length < 3) continue;
+
+      let sLat = 0;
+      for (const [lat] of poly) sLat += lat;
+      const mLat = sLat / poly.length;
+      const isDesertish =
+        (mLat > 10 && mLat < 38 && pi === 3) ||
+        (mLat > -36 && mLat < -16 && pi === 6);
+      const base = isDesertish ? desertCol : landCol;
+
+      let cx = 0, cy = 0;
+      for (const q of pts) { cx += q.x; cy += q.y; }
+      cx /= pts.length; cy /= pts.length;
+      const g = ctx.createLinearGradient(cx - rim * 0.55, cy - rim * 0.55, cx + rim * 0.55, cy + rim * 0.55);
+      g.addColorStop(0, U.mix(base, '#ffffff', 0.18));
+      g.addColorStop(0.5, base);
+      g.addColorStop(1, U.mix(base, '#000000', 0.34));
+
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = U.mix(base, '#ffffff', 0.25);
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+  /** 海面镜面高光 */
+  E.specular = (ctx, cam, w, h, R, sunDir, strength = 0.5) => {
+    const toEye = T.norm(cam.eye);
+    const sun = T.norm(sunDir);
+    const halfV = T.norm(T.add(sun, toEye));
+    const p = T.mul(halfV, R * 1.002);
+    const q = T.project(cam, p, w, h);
+    if (!q.on) return;
+    const rr = q.scale * R * 0.85;
+    const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, rr);
+    g.addColorStop(0, `rgba(255,252,240,${0.42 * strength})`);
+    g.addColorStop(0.35, `rgba(210,235,255,${0.16 * strength})`);
+    g.addColorStop(1, 'rgba(200,230,255,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.beginPath();
+    const c0 = T.project(cam, T.v3(0, 0, 0), w, h);
+    if (c0.on) {
+      ctx.arc(c0.x, c0.y, c0.scale * R, 0, U.TAU);
+      ctx.clip();
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(q.x, q.y, rr, 0, U.TAU);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  /** 云层（噪声控制的软斑块，只画朝向相机的一侧） */
+  E.clouds = (ctx, cam, w, h, R, opt = {}) => {
+    const stepLat = opt.stepLat ?? 5;
+    const stepLon = opt.stepLon ?? 5;
+    const threshold = opt.threshold ?? 0.16;
+    const alpha = opt.alpha ?? 0.20;
+    const scale = opt.scale ?? 1;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let lat = -78; lat <= 78; lat += stepLat) {
+      for (let lon = -180; lon < 180; lon += stepLon) {
+        const n = U.fbm(lon * 0.032 + 21.3, lat * 0.05 + 7.9, 4);
+        if (n < threshold) continue;
+        const p = E.latLonToPoint(lat, lon, R * 1.012);
+        const nn = T.norm(p);
+        const toEye = T.norm(T.sub(cam.eye, p));
+        const facing = T.dot(nn, toEye);
+        if (facing <= 0.08) continue;
+        const q = T.project(cam, p, w, h);
+        if (!q.on) continue;
+        const a = alpha * (n - threshold) / (1 - threshold) * facing;
+        const r = q.scale * R * (0.045 + n * 0.05) * scale;
+        const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+        g.addColorStop(0, `rgba(255,255,255,${a})`);
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, r, 0, U.TAU);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   };
 
@@ -209,3 +382,10 @@
 
   G.earth = E;
 })(window.GEO);
+
+
+
+
+
+
+
