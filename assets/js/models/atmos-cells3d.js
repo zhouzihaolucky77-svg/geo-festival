@@ -18,10 +18,10 @@
   ];
 
   const BELTS = [
-    { lat: 0, half: 7, type: 'low' },
-    { lat: 30, half: 5, type: 'high' },
-    { lat: -30, half: 5, type: 'high' },
-    { lat: 60, half: 4.5, type: 'low' },
+    { lat: 0, half: 4.5, type: 'low' },
+    { lat: 30, half: 3.5, type: 'high' },
+    { lat: -30, half: 3.5, type: 'high' },
+    { lat: 60, half: 3, type: 'low' },
     { lat: -60, half: 4.5, type: 'low' }
   ];
 
@@ -49,6 +49,7 @@
     let rot = true;
     let showWind = true;
     let showClouds = true;
+    let cloudSpeed = 1;
     let selected = 'hadley-n';
     let hover = null;
     let spin = U.deg(cam.yaw);
@@ -97,7 +98,12 @@
       E.atmosphere(c, cm, w, h, R, 'rgba(96,190,255,', 1.15);
 
       /* ---- 地球：烘焙贴图 + 逐像素采样 ---- */
-      E.drawRealistic(c, cm, w, h, R, { sample: wide ? 470 : 260 });
+      E.drawRealistic(c, cm, w, h, R, {
+        sample: wide ? 300 : 200,
+        time: t,
+        clouds: showClouds,
+        cloudWind: cloudSpeed
+      });
 
       // 海面高光
       E.specular(c, cm, w, h, R, LIGHT, 0.5);
@@ -108,7 +114,7 @@
       for (const b of BELTS) {
         const col = b.type === 'low' ? '#ff5f6d' : '#4da3ff';
         const faces = T.sphereFaces(R * 1.006, 60, 2, () => col, LIGHT, {
-          startLat: b.lat - b.half, endLat: b.lat + b.half, alpha: 0.13, unlit: true
+          startLat: b.lat - b.half, endLat: b.lat + b.half, alpha: 0.06, unlit: true
         });
         T.drawFaces(c, cm, w, h, T.cullFaces(faces, cm));
         for (const edge of [b.lat - b.half, b.lat + b.half]) {
@@ -297,7 +303,12 @@
       format: (v) => v + '°', accent,
       onInput: (v) => { cam.pitch = U.rad(v); }
     });
-    ctrls.append(tgRot.el, tgWind.el, tgCloud.el, cellSeg.el, sTilt.el);
+    const sCloud = U.slider({
+      label: '云层移动速度', min: 0, max: 3, step: 0.1, value: 1,
+      format: (v) => v.toFixed(1) + ' ×', accent,
+      onInput: (v) => { cloudSpeed = v; }
+    });
+    ctrls.append(tgRot.el, tgWind.el, tgCloud.el, sCloud.el, cellSeg.el, sTilt.el);
     shell.append(ctrls);
 
     shell.append(U.legend([
@@ -316,6 +327,11 @@
     return { destroy() { stage.destroy(); } };
   };
 })(window.GEO);
+
+
+
+
+
 
 
 
