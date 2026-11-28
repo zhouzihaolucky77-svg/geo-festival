@@ -52,7 +52,7 @@
     const right = T.norm(T.cross(forward, up));
     const up2 = T.cross(right, forward);
 
-    return { eye, forward, right, up: up2, dist, fov, target };
+    return { eye, forward, right, up: up2, dist, fov, target, yaw, pitch };
   };
 
   /**
@@ -419,5 +419,6 @@
 
   G.td = T;
 })(window.GEO);
+
 
 
