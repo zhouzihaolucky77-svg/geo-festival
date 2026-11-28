@@ -53,8 +53,10 @@
     }
     const tw = r * 4, th = r * 2;
     const ox = -(((spin % 1) + 1) % 1) * tw;
+    c.filter = opt.filter || 'none';
     c.drawImage(img, sx, sy, sw, sh, x - r + ox, y - r, tw, th);
     c.drawImage(img, sx, sy, sw, sh, x - r + ox + tw, y - r, tw, th);
+    c.filter = 'none';
     c.restore();
   };
 
@@ -293,7 +295,7 @@
 
       // 球体：真实地表贴图
       if (earthImg) {
-        drawTexturedSphere(c, cx, cy, R, earthImg, { spin: (d / 365.24) * 0.55 + 0.18 });
+        drawTexturedSphere(c, cx, cy, R, earthImg, { spin: (d / 365.24) * 0.55 + 0.18, filter: 'brightness(1.22) saturate(1.35)' });
       } else {
         const g = c.createRadialGradient(cx - R * 0.35, cy - R * 0.3, R * 0.05, cx, cy, R);
         g.addColorStop(0, '#2b5f86');
@@ -692,6 +694,7 @@
     };
   };
 })(window.GEO);
+
 
 
 
