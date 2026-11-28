@@ -7627,6 +7627,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     let showRain = true;
     let showLabels = true;
     let drops = [];
+    let ripples = [];
     let lastT = 0;
     let playBtn = null;
 
@@ -7638,37 +7639,41 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
     /* ---- 地表高程（含漏斗凹陷） ---- */
     const surfaceY = (x, p) => {
-      // x: 0..1；返回 0..1（越小越高）
-      let y = 0.66;
+      // x: 0..1；返回值 0..1（越小越高）
 
-      const plateau = 1 - U.smooth(U.clamp(p / 0.45, 0, 1));
-      const peakGrow = U.smooth(U.clamp((p - 0.15) / 0.5, 0, 1));
-      const decay = U.smooth(U.clamp((p - 0.75) / 0.25, 0, 1));
+      // ① 基准面：高原 → 溶蚀平原（幅度大，肉眼明显）
+      const plain = U.smooth(p);
+      let y = U.lerp(0.50, 0.76, plain);
 
-      y -= plateau * 0.08;
+      // ② 早期：细密的溶沟石芽
+      const groove = Math.exp(-Math.pow((p - 0.07) / 0.13, 2));
+      y += (Math.sin(x * 96) * 0.010 + Math.sin(x * 173 + 1.3) * 0.005) * groove;
 
+      // ③ 峰丛：中期强烈抬升，晚期大幅降低
+      const grow = U.smooth(U.clamp((p - 0.16) / 0.42, 0, 1));
+      const decay = U.smooth(U.clamp((p - 0.70) / 0.30, 0, 1));
       const peaks = [
-        { c: 0.10, h: 0.26, w: 0.060 }, { c: 0.20, h: 0.34, w: 0.045 },
-        { c: 0.36, h: 0.22, w: 0.058 }, { c: 0.46, h: 0.30, w: 0.050 },
-        { c: 0.63, h: 0.20, w: 0.060 }, { c: 0.70, h: 0.36, w: 0.046 },
-        { c: 0.85, h: 0.26, w: 0.055 }, { c: 0.94, h: 0.30, w: 0.048 }
+        { c: 0.08, h: 0.30, w: 0.052 }, { c: 0.19, h: 0.40, w: 0.040 },
+        { c: 0.35, h: 0.26, w: 0.050 }, { c: 0.47, h: 0.36, w: 0.043 },
+        { c: 0.62, h: 0.24, w: 0.052 }, { c: 0.72, h: 0.42, w: 0.040 },
+        { c: 0.86, h: 0.30, w: 0.048 }, { c: 0.95, h: 0.34, w: 0.042 }
       ];
       for (const pk of peaks) {
         const dx = (x - pk.c) / pk.w;
-        y -= Math.exp(-dx * dx * 1.4) * pk.h * (peakGrow * (1 - decay * 0.42));
+        y -= Math.exp(-dx * dx * 1.45) * pk.h * 1.35 * grow * (1 - decay * 0.80);
       }
 
-      // 漏斗：随时间加深
+      // ④ 溶蚀漏斗：随时间加深、加宽
       for (const f of FUNNELS) {
-        const a = U.clamp((p - f.born) / 0.30, 0, 1);
+        const a = U.clamp((p - f.born) / 0.26, 0, 1);
         if (a <= 0) continue;
-        const dx = (x - f.c) / (f.w * (0.6 + a * 0.7));
-        y += Math.exp(-dx * dx * 1.25) * f.d * a * 0.55;
+        const dx = (x - f.c) / (f.w * (0.55 + a * 0.9));
+        y += Math.exp(-dx * dx * 1.15) * f.d * a * 1.05;
       }
 
-      // 细碎起伏
-      y += Math.sin(x * 70) * 0.0025 + U.fbm(x * 9, 3.1, 2) * 0.006;
-      return U.clamp(y, 0.10, 0.92);
+      // ⑤ 细碎起伏
+      y += U.fbm(x * 9, 3.1, 2) * 0.008;
+      return U.clamp(y, 0.06, 0.94);
     };
 
     const draw = (c, w, h, t) => {
@@ -7700,19 +7705,23 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       c.fillStyle = sky;
       c.fillRect(0, 0, w, surfaceBase);
 
-      // 远处山影（两层，营造纵深）
+      // 远处山影：底边逐点贴合地表，形成"山后之山"的层次
       for (let layer = 0; layer < 2; layer++) {
         const amp = layer === 0 ? 26 : 16;
-        const baseY = surfaceBase - (layer === 0 ? 34 : 12);
+        const shift = layer === 0 ? 46 : 20;
         c.beginPath();
-        c.moveTo(0, surfaceBase);
-        for (let x = 0; x <= w; x += 12) {
-          const n = U.fbm(x * 0.0025 + layer * 7, layer * 3.3, 3);
-          c.lineTo(x, baseY - n * amp);
+        c.moveTo(0, surfaceY(0, prog) * h);
+        for (let x = 0; x <= w; x += 10) {
+          const n = U.fbm(x * 0.0026 + layer * 7, layer * 3.3, 3);
+          const top = surfaceY(x / w, prog) * h - shift + n * amp;
+          c.lineTo(x, top);
         }
-        c.lineTo(w, surfaceBase);
+        // 沿地表回描，闭合
+        for (let x = w; x >= 0; x -= 10) {
+          c.lineTo(x, surfaceY(x / w, prog) * h + 1);
+        }
         c.closePath();
-        c.fillStyle = layer === 0 ? 'rgba(18,40,64,.55)' : 'rgba(28,56,84,.45)';
+        c.fillStyle = layer === 0 ? 'rgba(14,34,56,.45)' : 'rgba(24,50,76,.38)';
         c.fill();
       }
 
@@ -7855,21 +7864,23 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
       /* ================= 地下溶洞 ================= */
       if (showCave) {
-        const caveA = U.smooth(U.clamp((prog - 0.20) / 0.22, 0, 1));
+        const caveA = U.smooth(U.clamp((prog - 0.26) / 0.24, 0, 1));
         if (caveA > 0.02) {
           const rockTop = surfaceBase;
           const rockH = Math.max(40, bottom - rockTop);
           const chambers = [
-            { cx: 0.315, cy: 0.54, rw: 0.100, rh: 0.20, seed: 1.7 },
-            { cx: 0.655, cy: 0.60, rw: 0.090, rh: 0.17, seed: 4.2 }
+            { cx: 0.315, cy: 0.56, rw: 0.088, rh: 0.17, seed: 1.7 },
+            { cx: 0.655, cy: 0.62, rw: 0.080, rh: 0.15, seed: 4.2 }
           ];
 
           // 不规则腔室轮廓
           const blob = (ch) => {
             const cx = ch.cx * w;
-            const cy = rockTop + ch.cy * rockH;
+            // 相对"当地地表"定位，避免地表下降后溶洞浮出地面
+            const topY = surfaceY(ch.cx, prog) * h;
+            const cy = topY + ch.cy * Math.max(60, bottom - topY);
             const rw = ch.rw * w * caveA;
-            const rh = ch.rh * rockH * caveA;
+            const rh = ch.rh * Math.max(60, bottom - topY) * caveA;
             const pts = [];
             const M = 64;
             for (let i = 0; i <= M; i++) {
@@ -7893,7 +7904,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
             c.quadraticCurveTo((c1.cx + c2.cx) / 2, c1.cy + c1.rh * 0.9,
                                c2.cx - c2.rw * 0.7, c2.cy + c2.rh * 0.05);
             c.strokeStyle = `rgba(10,10,10,${0.96 * caveA})`;
-            c.lineWidth = Math.max(6, rockH * 0.055);
+            c.lineWidth = Math.max(10, rockH * 0.10);
             c.lineCap = 'round';
             c.stroke();
             c.restore();
@@ -7993,29 +8004,61 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
       /* ================= 降雨 ================= */
       if (showRain) {
-        if (!drops.length) {
-          drops = Array.from({ length: 40 }, () => ({
-            x: Math.random(), y: Math.random() * 0.5, sp: 0.35 + Math.random() * 0.8
-          }));
+        const target = Math.round(16 + rain * 150);
+        // 动态数量
+        if (drops.length < target) {
+          for (let i = drops.length; i < target; i++) {
+            drops.push({ x: Math.random(), y: -Math.random() * 0.7, sp: 0.5 + Math.random() * 0.9 });
+          }
+        } else if (drops.length > target) {
+          drops.length = target;
         }
+
+        const speed = 0.55 + rain * 1.7;
+        const len = 6 + rain * 20;
+        const alpha = 0.10 + rain * 0.55;
+
         for (const d of drops) {
-          d.y += dt * d.sp * 1.4;
-          if (d.y > 1) { d.y = -0.03; d.x = Math.random(); }
+          d.y += dt * d.sp * speed * 1.3;
+          if (d.y > 1) { d.y = -0.06; d.x = Math.random(); }
           const px = d.x * w;
-          const py = d.y * surfaceBase * 0.9;
+          const py = d.y * h;
           const gy = surfaceY(d.x, prog) * h;
-          if (py > gy - 4) continue;
+          if (py > gy - 2) {
+            // 落地：生成溅射
+            if (d.y < 1 && Math.random() < 0.5) {
+              ripples.push({ x: px, y: gy, t: 0, s: 0.6 + Math.random() * 0.8 });
+              if (ripples.length > 90) ripples.shift();
+            }
+            d.x = Math.random();
+            d.y = -0.06;
+            continue;
+          }
           c.save();
-          c.strokeStyle = `rgba(140,200,255,${0.15 + rain * 0.35})`;
-          c.lineWidth = 1;
+          c.strokeStyle = `rgba(150,205,255,${alpha})`;
+          c.lineWidth = 0.8 + rain * 0.8;
           c.beginPath();
           c.moveTo(px, py);
-          c.lineTo(px - 1.6, py + 9);
+          c.lineTo(px - len * 0.12, py + len);
+          c.stroke();
+          c.restore();
+        }
+
+        // 溅射涟漪
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.t += dt * 2.4;
+          if (rp.t >= 1) { ripples.splice(i, 1); continue; }
+          const rr = (2 + rp.t * 10) * rp.s;
+          c.save();
+          c.strokeStyle = `rgba(170,225,255,${(1 - rp.t) * 0.5 * (0.3 + rain)})`;
+          c.lineWidth = 1;
+          c.beginPath();
+          c.ellipse(rp.x, rp.y, rr, rr * 0.32, 0, Math.PI, 0);
           c.stroke();
           c.restore();
         }
       }
-
       /* ================= 标注 ================= */
       if (showLabels) {
         const lab = (x, y, tx, ty, text, color, alpha = 1) => {
@@ -8135,7 +8178,10 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     });
     const sRain = U.slider({
       label: '降水强度', min: 0.1, max: 1, step: 0.01, value: rain,
-      format: (v) => Math.round(v * 100) + '%', accent,
+      format: (v) => {
+        const t = v < 0.28 ? '小雨' : v < 0.55 ? '中雨' : v < 0.8 ? '大雨' : '暴雨';
+        return t + ' ' + Math.round(v * 100) + '%';
+      }, accent,
       onInput: (v) => { rain = v; }
     });
 
@@ -8201,6 +8247,11 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     return { destroy() { clearInterval(iv); stage.destroy(); } };
   };
 })(window.GEO);
+
+
+
+
+
 
 
 
