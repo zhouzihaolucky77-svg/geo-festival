@@ -191,32 +191,34 @@
         </div>
 
         <div class="credit" aria-label="作品署名">
-          <div class="credit-school">
+          <button class="credit-school" type="button" data-profile="school" aria-label="查看学校信息">
             <span class="credit-emblem" aria-hidden="true">榄</span>
             <div class="credit-school-text">
               <b>${G.site.school}</b>
               <small>（中山市外国语学校）</small>
             </div>
-          </div>
+            <span class="credit-more" aria-hidden="true">›</span>
+          </button>
           <i class="credit-rule" aria-hidden="true"></i>
           <div class="credit-people">
-            <div class="person dev">
+            <button class="person dev" type="button" data-profile="dev" aria-label="查看开发者信息">
               <span class="role">网站开发者</span>
               <b>${G.site.developer}</b>
               <small>${G.site.developerClass}</small>
-            </div>
-            <div class="person">
+            </button>
+            <button class="person" type="button" data-profile="teacher" aria-label="查看指导教师信息">
               <span class="role">指导教师</span>
               <b>${G.site.teacher}</b>
               <small>地理备课组</small>
-            </div>
-            <div class="person">
+            </button>
+            <button class="person" type="button" data-profile="ai" aria-label="查看 AI 协作信息">
               <span class="role">AI 协作</span>
               <b>${G.site.assistant}</b>
               <small>编程与调试</small>
-            </div>
+            </button>
           </div>
         </div>
+        <p class="credit-hint">点击署名卡可查看详细信息</p>
       </section>
     `;
 
@@ -528,7 +530,74 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
+  /* ---------------- 署名详情弹窗 ---------------- */
+  let modalEl = null;
+
+  const closeProfile = () => {
+    if (!modalEl) return;
+    modalEl.classList.remove('on');
+    document.body.classList.remove('modal-open');
+    const el = modalEl;
+    modalEl = null;
+    setTimeout(() => el.remove(), 220);
+  };
+
+  const openProfile = (key) => {
+    const p = (G.profiles || {})[key];
+    if (!p) return;
+    closeProfile();
+    const initial = p.key === 'school' ? '榄' : p.name.slice(0, 1);
+
+    const el = U.el('div', 'pm-overlay');
+    el.innerHTML = `
+      <div class="pm-backdrop" data-close="1"></div>
+      <div class="pm-card" role="dialog" aria-modal="true" aria-label="${p.name}" style="--pc:${p.color}">
+        <span class="pm-corner tl"></span><span class="pm-corner tr"></span>
+        <span class="pm-corner bl"></span><span class="pm-corner br"></span>
+        <button class="pm-close" type="button" aria-label="关闭">✕</button>
+        <div class="pm-head">
+          <span class="pm-badge">${initial}</span>
+          <div class="pm-head-text">
+            <h3>${p.name}</h3>
+            <p class="pm-role">${p.role}<span class="pm-tag">${p.tag}</span></p>
+          </div>
+        </div>
+        <p class="pm-lead">${p.lead}</p>
+        <div class="pm-rows">
+          ${p.rows.map(([k, v]) => `<div class="pm-row"><span>${k}</span><b>${v}</b></div>`).join('')}
+        </div>
+        <ul class="pm-points">${p.points.map((t) => `<li>${t}</li>`).join('')}</ul>
+        <div class="pm-chips">${p.chips.map((t) => `<span>${t}</span>`).join('')}</div>
+      </div>`;
+    document.body.appendChild(el);
+    document.body.classList.add('modal-open');
+    modalEl = el;
+    requestAnimationFrame(() => el.classList.add('on'));
+
+    el.addEventListener('click', (e) => {
+      if (e.target.dataset.close === '1' || e.target.closest('.pm-close')) closeProfile();
+    });
+    el.querySelector('.pm-close').focus();
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') { closeProfile(); document.removeEventListener('keydown', onKey); }
+    };
+    document.addEventListener('keydown', onKey);
+  };
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-profile]');
+    if (el) {
+      e.preventDefault();
+      openProfile(el.getAttribute('data-profile'));
+    }
+  });
+
+  G.openProfile = openProfile;
+
   G.route = route;
   G.toast = toast;
 })(window.GEO);
+
+
 
