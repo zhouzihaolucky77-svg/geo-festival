@@ -196,3 +196,6 @@
 }
 .view-tag b { color: rgba(190, 230, 255, .9); font-weight: 600; }
 
+
+/* 触摸拖动：确保画布自身也不触发页面滚动 */
+.canvas-box canvas { touch-action: none; -webkit-user-select: none; user-select: none; }
