@@ -36,13 +36,13 @@
 
     /* ---- 预计算地形与图层 ---- */
     const buildGrid = () => {
-      grid = { cols: GX, rows: GY, elev: new Float32Array(GX * GY), slope: new Float32Array(GX * GY), riverD: new Float32Array(GX * GY) };
+      grid = { cols: GX, rows: GY, elev: new Float32Array(GX * GY), slope: new Float32Array(GX * GY), riverD: new Float32Array(GX * GY), hshade: new Float32Array(GX * GY) };
       const elevAt = (u, v) => {
         let e = 0.55;
         e += 0.30 * Math.exp(-((u - 0.30) ** 2 + (v - 0.32) ** 2) / 0.05);
         e += 0.42 * Math.exp(-((u - 0.72) ** 2 + (v - 0.24) ** 2) / 0.045);
         e += 0.24 * Math.exp(-((u - 0.52) ** 2 + (v - 0.78) ** 2) / 0.06);
-        e += U.fbm(u * 6, v * 6, 3) * 0.10;
+        e += U.fbm(u * 3.6, v * 3.6, 3) * 0.13;
         return U.clamp(e, 0, 1);
       };
       for (let j = 0; j < GY; j++) {
@@ -51,7 +51,20 @@
           grid.elev[j * GX + i] = elevAt(u, v);
         }
       }
-      // 坡度 = 梯度模长
+      // 高程按实际范围归一化，保证色带有层次
+      {
+        let mn = 1e9, mx = -1e9;
+        for (let i = 0; i < grid.elev.length; i++) {
+          if (grid.elev[i] < mn) mn = grid.elev[i];
+          if (grid.elev[i] > mx) mx = grid.elev[i];
+        }
+        const span = Math.max(0.001, mx - mn);
+        for (let i = 0; i < grid.elev.length; i++) {
+          grid.elev[i] = (grid.elev[i] - mn) / span;
+        }
+      }
+
+      // 坡度 = 梯度模长（先算原始值，再按分位数标定到阈值体系）
       for (let j = 0; j < GY; j++) {
         for (let i = 0; i < GX; i++) {
           const i0 = Math.max(0, i - 1), i1 = Math.min(GX - 1, i + 1);
@@ -60,8 +73,24 @@
           const dy = (grid.elev[j1 * GX + i] - grid.elev[j0 * GX + i]) / ((j1 - j0) / GY);
           const g = Math.hypot(dx, dy);
           grid.slope[j * GX + i] = U.clamp(Math.atan(g * 0.55) * 180 / Math.PI, 0, 60);
+
+          // 山体阴影（西北光照），让底图有立体感
+          const hx = -(grid.elev[j * GX + i1] - grid.elev[j * GX + i0]) * 11.0;
+          const hy = -(grid.elev[j1 * GX + i] - grid.elev[j0 * GX + i]) * 11.0;
+          const nl = Math.hypot(hx, hy, 1);
+          grid.hshade[j * GX + i] = U.clamp((hx * -0.62 + hy * -0.62 + 0.66) / nl, -1, 1);
         }
       }
+      // 按中位数标定坡度，使阈值 18° 真正具有区分度
+      {
+        const raw = Array.from(grid.slope).slice().sort((a, b) => a - b);
+        const med = raw[Math.floor(raw.length * 0.52)] || 18;
+        const k2 = 18 / Math.max(0.001, med);
+        for (let i = 0; i < grid.slope.length; i++) {
+          grid.slope[i] = U.clamp(grid.slope[i] * k2, 0, 65);
+        }
+      }
+
       // 河流：沿低洼处的一条主河道 + 两条支流
       const riverPts = [];
       for (let k = 0; k <= 40; k++) {
@@ -124,16 +153,50 @@
       const mx = padL, my = padT;
       const cellW = mw / GX, cellH = mh / GY;
 
-      /* ---- 底图：地形起伏 ---- */
+      /* ---- 底图：高程色带 + 山体阴影 ---- */
       for (let j = 0; j < GY; j++) {
         for (let i = 0; i < GX; i++) {
           const k = j * GX + i;
-          const e = grid.elev[k];
-          const col = U.mix('#13243a', '#4d6d88', e);
+          const e = U.clamp(grid.elev[k], 0, 1);
+          // 低地深青 → 丘陵黄绿 → 高地浅褐
+          let col;
+          if (e < 0.45) col = U.mix('#0b2438', '#2d6152', e / 0.45);
+          else if (e < 0.75) col = U.mix('#2d6152', '#7e9050', (e - 0.45) / 0.30);
+          else col = U.mix('#7e9050', '#c4ad80', (e - 0.75) / 0.25);
+          const hs = grid.hshade[k];
+          if (hs > 0.02) col = U.mix(col, '#fff2d6', hs * 0.46);
+          else if (hs < -0.02) col = U.mix(col, '#02090f', (-hs) * 0.55);
           c.fillStyle = col;
-          c.fillRect(mx + i * cellW, my + j * cellH, cellW + 0.5, cellH + 0.5);
+          c.fillRect(mx + i * cellW, my + j * cellH, cellW + 1, cellH + 1);
         }
       }
+
+      // 等高线：让地形可读
+      c.save();
+      c.strokeStyle = 'rgba(255,255,255,.10)';
+      c.lineWidth = 0.7;
+      for (let j = 0; j < GY - 1; j++) {
+        for (let i = 0; i < GX - 1; i++) {
+          const k0 = j * GX + i;
+          const lv = (v) => Math.floor(v * 9);
+          const a0 = lv(grid.elev[k0]);
+          const a1 = lv(grid.elev[k0 + 1]);
+          const a2 = lv(grid.elev[k0 + GX]);
+          if (a0 !== a1) {
+            c.beginPath();
+            c.moveTo(mx + (i + 0.5) * cellW, my + j * cellH);
+            c.lineTo(mx + (i + 0.5) * cellW, my + (j + 1) * cellH);
+            c.stroke();
+          }
+          if (a0 !== a2) {
+            c.beginPath();
+            c.moveTo(mx + i * cellW, my + (j + 0.5) * cellH);
+            c.lineTo(mx + (i + 1) * cellW, my + (j + 0.5) * cellH);
+            c.stroke();
+          }
+        }
+      }
+      c.restore();
 
       /* ---- 图层 1：坡度 ---- */
       if (on.slope) {
@@ -141,10 +204,10 @@
           for (let i = 0; i < GX; i++) {
             const k = j * GX + i;
             const s = grid.slope[k];
-            const a = U.clamp(s / 35, 0, 1);
-            if (a < 0.04) continue;
-            const col = s > slopeMax ? '#fb7185' : '#f0a020';
-            c.fillStyle = U.rgba(col, a * 0.62);
+            if (s < 6) continue;
+            const a = U.clamp((s - 6) / 34, 0, 1);
+            const col = s > slopeMax ? '#ff5470' : U.mix('#ffd166', '#ff9f43', a);
+            c.fillStyle = U.rgba(col, s > slopeMax ? 0.62 : a * 0.34);
             c.fillRect(mx + i * cellW, my + j * cellH, cellW + 0.5, cellH + 0.5);
           }
         }
@@ -174,7 +237,7 @@
             const k = j * GX + i;
             const d = grid.riverD[k];
             if (d > bufferR * 1.7) continue;
-            const a = d <= bufferR ? 0.42 : 0.16;
+            const a = d <= bufferR ? 0.30 : 0.12;
             c.fillStyle = U.rgba('#38bdf8', a);
             c.fillRect(mx + i * cellW, my + j * cellH, cellW + 0.5, cellH + 0.5);
           }
@@ -222,9 +285,9 @@
             // 城市：以(0.66,0.42)为中心
             const cityD = Math.hypot((u - 0.66), (v - 0.42) * 1.1);
             let col = null;
-            if (cityD < 0.11) col = 'rgba(200,190,170,.75)';
-            else if (n > 0.18) col = 'rgba(52,140,90,.42)';
-            else if (n < -0.22) col = 'rgba(180,170,120,.30)';
+            if (cityD < 0.11) col = 'rgba(214,204,186,.62)';
+            else if (n > 0.24) col = 'rgba(46,150,96,.34)';
+            else if (n < -0.26) col = 'rgba(186,176,124,.22)';
             if (col) {
               c.fillStyle = col;
               c.fillRect(mx + i * cellW, my + j * cellH, cellW + 0.5, cellH + 0.5);
@@ -275,6 +338,26 @@
             size: 9.5, align: 'center', color: '#ffd166', weight: 700, shadow: 5
           });
         }
+      }
+
+      /* ---- 空状态提示 ---- */
+      if (!on.slope && !on.river && !on.land && !on.result) {
+        const cw2 = Math.min(320, mw - 30);
+        const cxx = mx + (mw - cw2) / 2, cyy = my + mh / 2 - 40;
+        c.save();
+        U.roundRect(c, cxx, cyy, cw2, 80, 12);
+        c.fillStyle = 'rgba(6,14,26,.86)';
+        c.fill();
+        c.strokeStyle = U.rgba(accent, 0.45);
+        c.lineWidth = 1;
+        c.stroke();
+        c.restore();
+        U.text(c, '先打开一个图层', mx + mw / 2, cyy + 30, {
+          size: 13.5, weight: 700, align: 'center', color: '#eaf2ff'
+        });
+        U.text(c, '点上方 ① 坡度 / ② 水系 / ③ 土地覆盖，逐层叠加', mx + mw / 2, cyy + 54, {
+          size: 10, align: 'center', color: 'rgba(160,192,228,.88)'
+        });
       }
 
       /* ---- 地图边框与点击 ---- */
