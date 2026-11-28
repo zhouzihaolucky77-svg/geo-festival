@@ -220,7 +220,7 @@
         img.data[o] = 255;
         img.data[o + 1] = 255;
         img.data[o + 2] = 255;
-        img.data[o + 3] = Math.round(Math.pow(a, 1.4) * 238);
+        img.data[o + 3] = Math.round(Math.pow(a, 1.45) * 214);
       }
     }
     c.putImageData(img, 0, 0);
@@ -342,9 +342,9 @@
 
       const L = lut.lit[idx] / 100;
       const k = U.smooth(U.clamp((L - 0.10) / 0.50, 0, 1));
-      const rK = U.lerp(0.24, day * L, k);
-      const gK = U.lerp(0.28, day * L, k);
-      const bK = U.lerp(0.42, day * L, k);
+      const rK = U.lerp(0.40, day * L, k);
+      const gK = U.lerp(0.46, day * L, k);
+      const bK = U.lerp(0.62, day * L, k);
 
       let r = texData[ti] * rK;
       let g = texData[ti + 1] * gK;
@@ -391,6 +391,7 @@
   E.landPolygonsRaw = () => E._land || [];
   G.realGlobe = E;
 })(window.GEO);
+
 
 
 
