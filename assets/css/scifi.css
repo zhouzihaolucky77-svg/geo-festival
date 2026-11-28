@@ -199,3 +199,17 @@
 
 /* 触摸拖动：确保画布自身也不触发页面滚动 */
 .canvas-box canvas { touch-action: none; -webkit-user-select: none; user-select: none; }
+
+
+/* 触摸：彻底阻止页面滚动/橡皮筋抢走画布手势 */
+.stage,
+.canvas-box {
+  touch-action: none;
+  overscroll-behavior: contain;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.canvas-box canvas {
+  touch-action: none;
+  overscroll-behavior: contain;
+}
