@@ -31,7 +31,7 @@
     const accent = ctxInfo.accent;
     const { box, shell } = U.stageShell(root, {
       accent,
-      hint: '拖动山峰移动 · 点击地形读取海拔 · 滚轮缩放',
+      hint: '拖动山峰移动 · 点击地形读取海拔 · Ctrl+滚轮缩放',
       hintRight: '等高线实时重算'
     });
 
