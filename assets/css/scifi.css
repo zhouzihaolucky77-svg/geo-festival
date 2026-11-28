@@ -201,15 +201,14 @@
 .canvas-box canvas { touch-action: none; -webkit-user-select: none; user-select: none; }
 
 
-/* 触摸：彻底阻止页面滚动/橡皮筋抢走画布手势 */
+/* 触摸：只在画布上拦截手势，不切断页面的滚轮链 */
 .stage,
 .canvas-box {
-  touch-action: none;
-  overscroll-behavior: contain;
   -webkit-user-select: none;
   user-select: none;
 }
 .canvas-box canvas {
   touch-action: none;
-  overscroll-behavior: contain;
+  -webkit-user-select: none;
+  user-select: none;
 }
