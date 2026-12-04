@@ -793,6 +793,31 @@
 
   window.addEventListener('hashchange', route);
 
+  /* ---------------- 导航滚动收缩 + 回到顶部 ---------------- */
+  (() => {
+    const nav = document.querySelector('.topnav');
+    const bar = document.querySelector('.topbar') || nav;
+    let lastY = 0;
+    const onScroll = () => {
+      const y = window.scrollY || 0;
+      if (bar) bar.classList.toggle('scrolled', y > 12);
+      if (nav) nav.classList.toggle('compact', y > 120);
+      lastY = y;
+      if (backTop) backTop.classList.toggle('show', y > 700);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    const backTop = document.createElement('button');
+    backTop.type = 'button';
+    backTop.className = 'back-top';
+    backTop.setAttribute('aria-label', '回到顶部');
+    backTop.innerHTML = '<span>↑</span>';
+    backTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    document.body.appendChild(backTop);
+    onScroll();
+  })();
+
+
   /* ---------------- 启动 ---------------- */
   const boot = () => {
     if (!location.hash) location.replace('#/');
