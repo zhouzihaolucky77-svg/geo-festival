@@ -1961,36 +1961,8 @@ main {
 }
 
 
-/* ---------- 首页背景地球 ---------- */
-.hero {
-  position: relative;
-  isolation: isolate;
-}
-.hero-globe {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  transform: translate(-50%, -50%);
-  width: min(1120px, 120vw);
-  height: min(1120px, 120vw);
-  z-index: -1;
-  pointer-events: none;
-  opacity: .52;
-  filter: saturate(1.12) contrast(1.04);
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 34%, rgba(0,0,0,.5) 54%, transparent 70%);
-  mask-image: radial-gradient(circle at 50% 50%, #000 34%, rgba(0,0,0,.5) 54%, transparent 70%);
-}
+
 /* 地球之上的暗角：保证标题可读 */
-.hero::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 62% 52% at 50% 44%, rgba(5,9,18,.86) 0%, rgba(5,9,18,.55) 46%, rgba(5,9,18,0) 72%),
-    linear-gradient(180deg, rgba(5,9,18,.55) 0%, rgba(5,9,18,0) 22%, rgba(5,9,18,0) 74%, rgba(5,9,18,.75) 100%);
-}
 @media (max-width: 720px) {
   .hero-globe {
     width: 150vw;
@@ -2127,6 +2099,8 @@ main {
 @media (max-width: 720px) {
   .card-thumb { margin: -18px -18px 14px; }
 }
+
+
 
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b1024'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%2322d3ee'/%3E%3Cellipse cx='32' cy='32' rx='27' ry='11' fill='none' stroke='%23f0a020' stroke-width='2.5'/%3E%3C/svg%3E" />
@@ -10437,6 +10411,8 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
   let W = 0, H = 0, DPR = 1;
   let stars = [];
+  let meteors = [];
+  let nextMeteor = 900;
   let blobs = [];
   let running = true;
   let last = 0;
@@ -10506,6 +10482,48 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       ctx.fill();
     }
 
+    // 流星雨
+    if (!reduce) {
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i];
+        m.x += m.vx;
+        m.y += m.vy;
+        m.life++;
+        const p = m.life / m.ttl;
+        if (p >= 1 || m.y > H + 120 || m.x < -200 || m.x > W + 200) {
+          meteors.splice(i, 1);
+          continue;
+        }
+        // 淡入淡出
+        const a = p < 0.15 ? p / 0.15 : (1 - (p - 0.15) / 0.85);
+        const tailX = m.x - m.vx * (m.len / 7);
+        const tailY = m.y - m.vy * (m.len / 7);
+
+        const g = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
+        g.addColorStop(0, `rgba(255,255,255,${a})`);
+        g.addColorStop(0.18, `rgba(200,235,255,${0.75 * a})`);
+        g.addColorStop(0.55, `rgba(140,200,255,${0.28 * a})`);
+        g.addColorStop(1, 'rgba(110,180,255,0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = m.w;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(tailX, tailY);
+        ctx.stroke();
+
+        // 头部亮点
+        const hg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 9 + m.w * 3);
+        hg.addColorStop(0, `rgba(255,255,255,${a})`);
+        hg.addColorStop(0.35, `rgba(190,235,255,${0.45 * a})`);
+        hg.addColorStop(1, 'rgba(150,215,255,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 6 + m.w * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     // 底部地平辉光
     const hg = ctx.createLinearGradient(0, H * 0.72, 0, H);
     hg.addColorStop(0, 'rgba(30,80,140,0)');
@@ -10519,6 +10537,24 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     requestAnimationFrame(loop);
     if (ts - last < STEP) return;
     last = ts;
+    // 定时生成流星
+    const gap = W > 900 ? 300 : 620;
+    nextMeteor -= STEP;
+    if (nextMeteor <= 0 && !reduce && meteors.length < 12) {
+      nextMeteor = gap * (0.55 + Math.random() * 0.9);
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const big = Math.random() < 0.18;
+      meteors.push({
+        x: dir > 0 ? -80 - Math.random() * W * 0.2 : W + 80 + Math.random() * W * 0.2,
+        y: -60 - Math.random() * H * 0.35,
+        vx: dir * (2.6 + Math.random() * 2.6),
+        vy: 4.4 + Math.random() * 3.0,
+        len: 220 + Math.random() * 320,
+        life: 0,
+        ttl: 55 + Math.random() * 45,
+        w: (big ? 2.4 : 1.2) + Math.random() * 1.6
+      });
+    }
     draw(ts);
   };
 
@@ -10528,6 +10564,11 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     requestAnimationFrame(loop);
   };
   const stop = () => { running = false; };
+
+  // 调试：手动放一颗流星（也用于截图验证）
+  window.__spawnMeteor = () => {
+    meteors.push({ x: W * 0.85, y: -40, vx: -3.4, vy: 6.2, len: 320, life: 0, ttl: 70, w: 2.2 });
+  };
 
   build();
   if (reduce) draw(0); else requestAnimationFrame(loop);
@@ -10727,71 +10768,6 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     return a;
   };
 
-  /* ---------------- 首页地球 ---------------- */
-  let heroRaf = 0;
-  const startHeroGlobe = (sec) => {
-    if (heroRaf) { cancelAnimationFrame(heroRaf); heroRaf = 0; }
-    const cv = sec.querySelector('.hero-globe');
-    if (!cv || !G.earth || !G.td || !G.earth.drawRealistic) return;
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // 低端设备 / 省流量模式：只画一帧，避免持续开销
-    const conn = navigator.connection || {};
-    const lowEnd = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) || conn.saveData === true;
-    if (lowEnd || reduce) {
-      const w0 = cv.getBoundingClientRect().width;
-      const h0 = cv.getBoundingClientRect().height;
-      const dpr0 = Math.min(2, window.devicePixelRatio || 1);
-      cv.width = Math.max(2, Math.floor(w0 * dpr0));
-      cv.height = Math.max(2, Math.floor(h0 * dpr0));
-      ctx.setTransform(dpr0, 0, 0, dpr0, 0, 0);
-      try {
-        const cam0 = G.td.camera({ yaw: 1.9, pitch: 0.34, dist: 2.35 });
-        G.earth.drawRealistic(ctx, cam0, w0, h0, 1, { sample: 170, clouds: true, cloudWind: 0 });
-      } catch (e) {}
-      return;
-    }
-    const ctx = cv.getContext('2d');
-    let last = 0;
-    const FPS = 30, STEP = 1000 / FPS;
-    let yaw = 1.9;
-
-    const size = () => {
-      const r = cv.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      cv.width = Math.max(2, Math.floor(r.width * dpr));
-      cv.height = Math.max(2, Math.floor(r.height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { w: r.width, h: r.height };
-    };
-    let dim = size();
-    const onResize = () => { dim = size(); };
-
-    const draw = (ts) => {
-      heroRaf = requestAnimationFrame(draw);
-      if (ts - last < STEP) return;
-      last = ts;
-      if (!reduce) yaw += 0.0009;
-      // 首帧布局可能还没完成，尺寸为 0 时重新测量
-      if (dim.w < 10 || dim.h < 10) dim = size();
-      const w = dim.w, h = dim.h;
-      if (w < 10 || h < 10) return;
-      const cam = G.td.camera({ yaw, pitch: 0.34, dist: 2.35 });
-      ctx.clearRect(0, 0, w, h);
-      try {
-        // R 是世界坐标半径（固定为 1），屏幕大小由 dist 控制
-        G.earth.drawRealistic(ctx, cam, w, h, 1, { sample: w > 620 ? 220 : 150, clouds: true, cloudWind: 0.7 });
-      } catch (e) { /* 忽略首帧 */ }
-    };
-
-    window.addEventListener('resize', onResize, { passive: true });
-    draw(0);
-    sec.__heroCleanup = () => {
-      cancelAnimationFrame(heroRaf);
-      heroRaf = 0;
-      window.removeEventListener('resize', onResize);
-    };
-  };
-
   /* ---------------- 页面：首页 ---------------- */
   const renderHome = () => {
     const sec = document.createElement('div');
@@ -10801,7 +10777,6 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
     sec.innerHTML = `
       <section class="hero">
-        <canvas class="hero-globe" aria-hidden="true"></canvas>
         <p class="hero-eyebrow">
           <span class="eyebrow-dot"></span><span>${G.site.school}<span class="eyebrow-sub">（中山市外国语学校）</span> · ${G.site.year} 地理科创节</span>
         </p>
@@ -10877,7 +10852,6 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       sec.append(grid);
     });
 
-    startHeroGlobe(sec);
     return sec;
   };
 
@@ -11307,10 +11281,6 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
   /* ---------------- 路由 ---------------- */
   const destroyActive = () => {
-    const hv = document.querySelector('.hero-globe');
-    if (hv && hv.parentElement && hv.parentElement.__heroCleanup) {
-      try { hv.parentElement.__heroCleanup(); } catch (e) {}
-    }
     if (activeModel) {
       try { activeModel.destroy?.(); } catch (e) { console.warn(e); }
       activeModel = null;
