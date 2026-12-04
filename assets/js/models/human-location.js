@@ -143,9 +143,17 @@
       for (let j = 0; j < gy; j++) {
         for (let i = 0; i < gx; i++) {
           const u = (i + 0.5) / gx, v = (j + 0.5) / gy;
-          const sc = totalScore(u, v).total;
-          const col = U.mix('#0d1b2a', '#4ade80', U.clamp(sc * 1.25, 0, 1));
-          c.fillStyle = sc > 0.62 ? U.mix(col, '#f0f0a0', (sc - 0.62) * 1.4) : col;
+          const sc = U.clamp(totalScore(u, v).total, 0, 1);
+          // 四段色带：深海军蓝 → 暗青 → 森林绿 → 暖金（只在很高分时出现）
+          let col;
+          if (sc < 0.35) col = U.mix('#08131f', '#0f2f38', sc / 0.35);
+          else if (sc < 0.62) col = U.mix('#0f2f38', '#1f6b4e', (sc - 0.35) / 0.27);
+          else if (sc < 0.84) col = U.mix('#1f6b4e', '#3f9d68', (sc - 0.62) / 0.22);
+          else col = U.mix('#3f9d68', '#d8c169', (sc - 0.84) / 0.16);
+          // 细颗粒纹理，避免大片纯色
+          const grain = (U.noise2(u * 180, v * 180) * 0.5 + 0.5) * 0.06 - 0.03;
+          col = U.mix(col, grain > 0 ? '#ffffff' : '#000000', Math.abs(grain) * 0.6);
+          c.fillStyle = col;
           c.fillRect(PX(u) - cellW / 2, PY(v) - cellH / 2, cellW + 0.6, cellH + 0.6);
         }
       }
