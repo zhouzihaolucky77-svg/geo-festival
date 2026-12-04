@@ -111,6 +111,44 @@
       c.fillStyle = bg;
       c.fillRect(0, 0, w, h);
 
+      /* ---- 岩层纹理背景（低对比，营造地质剖面感） ---- */
+      c.save();
+      const bandN = 9;
+      for (let i = 0; i < bandN; i++) {
+        const y0 = (i / bandN) * h;
+        const y1 = ((i + 1) / bandN) * h;
+        const tone = 0.030 + ((i * 37) % 7) * 0.007;
+        c.fillStyle = `rgba(${140 + (i % 3) * 20},${120 + (i % 4) * 14},${96 + (i % 5) * 10},${tone})`;
+        c.beginPath();
+        c.moveTo(0, y0 + Math.sin(i * 1.7) * 6);
+        for (let x = 0; x <= w; x += 24) {
+          c.lineTo(x, y0 + Math.sin(i * 1.7 + x * 0.004) * 6 + Math.sin(x * 0.011 + i) * 3);
+        }
+        c.lineTo(w, y1);
+        c.lineTo(0, y1);
+        c.closePath();
+        c.fill();
+      }
+      // 层理线
+      c.strokeStyle = 'rgba(200,180,140,.05)';
+      c.lineWidth = 1;
+      for (let i = 1; i < bandN; i++) {
+        const y0 = (i / bandN) * h;
+        c.beginPath();
+        for (let x = 0; x <= w; x += 24) {
+          const y = y0 + Math.sin(i * 1.7 + x * 0.004) * 6 + Math.sin(x * 0.011 + i) * 3;
+          if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.stroke();
+      }
+      // 暗角
+      const vig = c.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.15, w * 0.5, h * 0.45, Math.max(w, h) * 0.72);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(2,4,8,.55)');
+      c.fillStyle = vig;
+      c.fillRect(0, 0, w, h);
+      c.restore();
+
       nodeHits = []; edgeHits = [];
 
       /* ---- 背景：地球内部 / 地表 提示 ---- */
