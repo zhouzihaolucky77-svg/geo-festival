@@ -395,6 +395,45 @@
     }, { passive: false });
   };
 
+  /**
+   * 给 3D 模型绑定键盘与双击操作
+   * ← → 旋转，↑ ↓ 俯仰，+ - 缩放，R 重置，双击画布重置
+   */
+  T.bindCameraKeys = (cam, box, opt = {}) => {
+    const def = Object.assign({ yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }, opt.defaults || {});
+    const minD = opt.min ?? 1.6, maxD = opt.max ?? 7;
+    const reset = () => {
+      cam.yaw = def.yaw; cam.pitch = def.pitch; cam.dist = def.dist;
+      try { opt.onReset?.(); } catch (e) {}
+    };
+
+    const onKey = (e) => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      let used = true;
+      switch (e.key) {
+        case 'ArrowLeft':  cam.yaw += 0.06; break;
+        case 'ArrowRight': cam.yaw -= 0.06; break;
+        case 'ArrowUp':    cam.pitch = U.clamp(cam.pitch + 0.05, -1.25, 1.25); break;
+        case 'ArrowDown':  cam.pitch = U.clamp(cam.pitch - 0.05, -1.25, 1.25); break;
+        case '+': case '=': cam.dist = U.clamp(cam.dist * 0.94, minD, maxD); break;
+        case '-': case '_': cam.dist = U.clamp(cam.dist * 1.06, minD, maxD); break;
+        case 'r': case 'R': reset(); break;
+        default: used = false;
+      }
+      if (used) e.preventDefault();
+    };
+
+    window.addEventListener('keydown', onKey);
+    box.__camKeyCleanup = () => window.removeEventListener('keydown', onKey);
+
+    const onDbl = (e) => { e.preventDefault(); reset(); };
+    box.addEventListener('dblclick', onDbl);
+    const prev = box.__camKeyCleanup;
+    box.__camKeyCleanup = () => { window.removeEventListener('keydown', onKey); box.removeEventListener('dblclick', onDbl); };
+    return box.__camKeyCleanup;
+  };
+
   /** 星空（3D 球壳上的点，随相机旋转） */
   T.starfield = (ctx, cam, w, h, seed = 7, count = 260) => {
     const rnd = U.seedRandom(seed);
