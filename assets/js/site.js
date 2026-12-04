@@ -162,6 +162,22 @@
     const cv = sec.querySelector('.hero-globe');
     if (!cv || !G.earth || !G.td || !G.earth.drawRealistic) return;
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 低端设备 / 省流量模式：只画一帧，避免持续开销
+    const conn = navigator.connection || {};
+    const lowEnd = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) || conn.saveData === true;
+    if (lowEnd || reduce) {
+      const w0 = cv.getBoundingClientRect().width;
+      const h0 = cv.getBoundingClientRect().height;
+      const dpr0 = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.max(2, Math.floor(w0 * dpr0));
+      cv.height = Math.max(2, Math.floor(h0 * dpr0));
+      ctx.setTransform(dpr0, 0, 0, dpr0, 0, 0);
+      try {
+        const cam0 = G.td.camera({ yaw: 1.9, pitch: 0.34, dist: 2.35 });
+        G.earth.drawRealistic(ctx, cam0, w0, h0, 1, { sample: 170, clouds: true, cloudWind: 0 });
+      } catch (e) {}
+      return;
+    }
     const ctx = cv.getContext('2d');
     let last = 0;
     const FPS = 30, STEP = 1000 / FPS;
@@ -432,6 +448,11 @@
             <h3><span class="cr-dot"></span>统一的交互层</h3>
             <p>指针事件统一封装，兼容鼠标、触摸与不支持 PointerEvent 的内置浏览器；
                滑块支持 ± 精调与 Shift 微调。</p>
+          </div>
+          <div class="cr-card">
+            <h3><span class="cr-dot"></span>氛围层</h3>
+            <p>首页地球由同一套「查找表渲染」实时绘制，页面上方叠加动态星空与星云；
+               两者都在后台自动降帧，低端设备与"减少动态效果"模式下只渲染一帧。</p>
           </div>
           <div class="cr-card">
             <h3><span class="cr-dot"></span>部署方式</h3>
