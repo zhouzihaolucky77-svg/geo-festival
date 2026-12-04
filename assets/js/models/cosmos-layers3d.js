@@ -60,6 +60,7 @@
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
       hint: '拖动旋转 · Ctrl+滚轮缩放 · 点击圈层 · 拖动深度指针',
+      dragHint: '拖动旋转 · 双击重置视角',
       hintRight: '3D 剖切 + 地震波'
     });
 
@@ -504,6 +505,8 @@
       }
     });
     T.wheelZoom(cam, box, 1.85, 7);
+    T.bindCameraKeys(cam, box, { defaults: { yaw: 0.22, pitch: 0.16, dist: 2.8 }, min: 1.85, max: 7,
+      onReset: () => { spin = true; tgSpin?.set?.(true); } });
 
     /* ---- 控制区 ---- */
     const ctrls = U.el('div', 'controls');
