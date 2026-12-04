@@ -78,6 +78,7 @@
     const { box, shell } = U.stageShell(root, {
       accent,
       hint: '拖动旋转视角 · 双指/滑块缩放',
+      dragHint: '拖动旋转视角 · 双击重置',
       hintRight: '天体大小为示意 · 距离可切换'
     });
 
