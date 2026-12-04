@@ -158,71 +158,6 @@
     return a;
   };
 
-  /* ---------------- 首页地球 ---------------- */
-  let heroRaf = 0;
-  const startHeroGlobe = (sec) => {
-    if (heroRaf) { cancelAnimationFrame(heroRaf); heroRaf = 0; }
-    const cv = sec.querySelector('.hero-globe');
-    if (!cv || !G.earth || !G.td || !G.earth.drawRealistic) return;
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // 低端设备 / 省流量模式：只画一帧，避免持续开销
-    const conn = navigator.connection || {};
-    const lowEnd = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) || conn.saveData === true;
-    if (lowEnd || reduce) {
-      const w0 = cv.getBoundingClientRect().width;
-      const h0 = cv.getBoundingClientRect().height;
-      const dpr0 = Math.min(2, window.devicePixelRatio || 1);
-      cv.width = Math.max(2, Math.floor(w0 * dpr0));
-      cv.height = Math.max(2, Math.floor(h0 * dpr0));
-      ctx.setTransform(dpr0, 0, 0, dpr0, 0, 0);
-      try {
-        const cam0 = G.td.camera({ yaw: 1.9, pitch: 0.34, dist: 2.35 });
-        G.earth.drawRealistic(ctx, cam0, w0, h0, 1, { sample: 170, clouds: true, cloudWind: 0 });
-      } catch (e) {}
-      return;
-    }
-    const ctx = cv.getContext('2d');
-    let last = 0;
-    const FPS = 30, STEP = 1000 / FPS;
-    let yaw = 1.9;
-
-    const size = () => {
-      const r = cv.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      cv.width = Math.max(2, Math.floor(r.width * dpr));
-      cv.height = Math.max(2, Math.floor(r.height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { w: r.width, h: r.height };
-    };
-    let dim = size();
-    const onResize = () => { dim = size(); };
-
-    const draw = (ts) => {
-      heroRaf = requestAnimationFrame(draw);
-      if (ts - last < STEP) return;
-      last = ts;
-      if (!reduce) yaw += 0.0009;
-      // 首帧布局可能还没完成，尺寸为 0 时重新测量
-      if (dim.w < 10 || dim.h < 10) dim = size();
-      const w = dim.w, h = dim.h;
-      if (w < 10 || h < 10) return;
-      const cam = G.td.camera({ yaw, pitch: 0.34, dist: 2.35 });
-      ctx.clearRect(0, 0, w, h);
-      try {
-        // R 是世界坐标半径（固定为 1），屏幕大小由 dist 控制
-        G.earth.drawRealistic(ctx, cam, w, h, 1, { sample: w > 620 ? 220 : 150, clouds: true, cloudWind: 0.7 });
-      } catch (e) { /* 忽略首帧 */ }
-    };
-
-    window.addEventListener('resize', onResize, { passive: true });
-    draw(0);
-    sec.__heroCleanup = () => {
-      cancelAnimationFrame(heroRaf);
-      heroRaf = 0;
-      window.removeEventListener('resize', onResize);
-    };
-  };
-
   /* ---------------- 页面：首页 ---------------- */
   const renderHome = () => {
     const sec = document.createElement('div');
@@ -232,7 +167,6 @@
 
     sec.innerHTML = `
       <section class="hero">
-        <canvas class="hero-globe" aria-hidden="true"></canvas>
         <p class="hero-eyebrow">
           <span class="eyebrow-dot"></span><span>${G.site.school}<span class="eyebrow-sub">（中山市外国语学校）</span> · ${G.site.year} 地理科创节</span>
         </p>
@@ -308,7 +242,6 @@
       sec.append(grid);
     });
 
-    startHeroGlobe(sec);
     return sec;
   };
 
@@ -738,10 +671,6 @@
 
   /* ---------------- 路由 ---------------- */
   const destroyActive = () => {
-    const hv = document.querySelector('.hero-globe');
-    if (hv && hv.parentElement && hv.parentElement.__heroCleanup) {
-      try { hv.parentElement.__heroCleanup(); } catch (e) {}
-    }
     if (activeModel) {
       try { activeModel.destroy?.(); } catch (e) { console.warn(e); }
       activeModel = null;
