@@ -680,7 +680,19 @@ window.GEO = window.GEO || {};
     shell.append(box);
 
     root.append(shell);
-    return { shell, head, box, accent, hintEl: hint };
+        // 首次操作提示：第一次按下后自动淡出
+    if (cfg.dragHint) {
+      const badge = U.el('div', 'first-hint', cfg.dragHint);
+      box.appendChild(badge);
+      const hide = () => {
+        badge.classList.add('hide');
+        setTimeout(() => badge.remove(), 700);
+      };
+      box.addEventListener('pointerdown', hide, { once: true });
+      box.addEventListener('touchstart', hide, { once: true });
+    }
+
+return { shell, head, box, accent, hintEl: hint };
   };
 
   G.util = U;
