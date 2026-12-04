@@ -41,6 +41,7 @@
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
       hint: '拖动旋转地球 · Ctrl+滚轮缩放 · 点击环流圈切换',
+      dragHint: '拖动旋转 · 双击重置视角',
       hintRight: '3D 实时光照'
     });
 
@@ -304,6 +305,8 @@
       }
     });
     T.wheelZoom(cam, box, 1.9, 7);
+    T.bindCameraKeys(cam, box, { defaults: { yaw: 0.9, pitch: 0.26, dist: 2.75 }, min: 1.9, max: 7,
+      onReset: () => { autoSpin = true; if (tgSpin && tgSpin.set) tgSpin.set(true); if (sTiltRef && sTiltRef.set) sTiltRef.set(15); } });
     window.__cam3d = cam;   // DEBUG
 
     /* ---- 控制区 ---- */
