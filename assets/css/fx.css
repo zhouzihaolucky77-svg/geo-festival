@@ -207,3 +207,46 @@ main {
 @media (prefers-reduced-motion: reduce) {
   .first-hint { animation: none; }
 }
+
+
+/* ---------- 导航滚动状态 ---------- */
+.topbar { transition: background .3s ease, box-shadow .3s ease, backdrop-filter .3s ease; }
+.topbar.scrolled,
+.app-header.scrolled {
+  background: rgba(6, 11, 22, .82);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 1px 0 rgba(148, 180, 255, .10), 0 8px 30px rgba(0, 0, 0, .35);
+}
+.topnav a { transition: color .22s ease, opacity .22s ease, transform .22s ease; }
+.topnav a:hover { transform: translateY(-1px); }
+
+/* ---------- 回到顶部 ---------- */
+.back-top {
+  position: fixed;
+  right: clamp(14px, 3vw, 34px);
+  bottom: clamp(16px, 4vh, 34px);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #cbe9ff;
+  font-size: 17px;
+  background: rgba(10, 20, 38, .82);
+  border: 1px solid rgba(34, 211, 238, .35);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .38), 0 0 20px rgba(34, 211, 238, .12);
+  opacity: 0;
+  transform: translateY(14px) scale(.92);
+  pointer-events: none;
+  transition: opacity .3s ease, transform .3s cubic-bezier(.22,.68,.36,1), box-shadow .3s ease;
+  z-index: 30;
+}
+.back-top.show { opacity: 1; transform: none; pointer-events: auto; }
+.back-top:hover {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .45), 0 0 28px rgba(34, 211, 238, .28);
+  border-color: rgba(34, 211, 238, .65);
+}
+.back-top:active { transform: scale(.94); }
