@@ -32,6 +32,7 @@
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
       hint: '拖动旋转地形 · Ctrl+滚轮缩放 · 点击地表读取海拔',
+      dragHint: '拖动旋转 · 双击重置视角',
       hintRight: '3D 地形视图'
     });
 
@@ -302,6 +303,7 @@
         }
       }
     });
+    T.bindCameraKeys(cam, box, { min: 1.4, max: 6 });
     T.wheelZoom(cam, box, 1.8, 7);
 
     /* ---- 控制区 ---- */
