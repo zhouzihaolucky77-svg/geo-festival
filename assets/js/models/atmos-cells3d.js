@@ -81,6 +81,15 @@
       const dt = lastT ? Math.min(0.05, t - lastT) : 0.016;
       lastT = t;
       if (autoSpin) cam.yaw += dt * 0.15;
+      // 拖拽惯性：松手后继续滑一小段，再缓慢停下
+      if (!autoSpin && !dragging) {
+        if (Math.abs(inertiaY) > 0.00025 || Math.abs(inertiaP) > 0.00025) {
+          cam.yaw += inertiaY;
+          cam.pitch = U.clamp(cam.pitch + inertiaP, -1.25, 1.25);
+          inertiaY *= 0.93;
+          inertiaP *= 0.93;
+        } else { inertiaY = 0; inertiaP = 0; }
+      }
       spin = U.deg(cam.yaw);
       camObj = T.camera(cam);
       const cm = camObj;
@@ -270,16 +279,21 @@
     let moved = 0;
     let sTiltRef = null;
     let tagRect = null;
+    let inertiaY = 0, inertiaP = 0;
     const stage = U.stage(box, draw, {
       pointer: true,
       onPointer: (type, x, y, e, dx, dy) => {
         if (type === 'down') {
           dragging = true;
           moved = 0;
+          inertiaY = 0; inertiaP = 0;
         } else if (type === 'drag' && dragging) {
           moved += Math.abs(dx) + Math.abs(dy);
-          cam.yaw -= dx * 0.0095;
-          cam.pitch = U.clamp(cam.pitch + dy * 0.0065, -1.25, 1.25);
+          const dyaw = -dx * 0.0095;
+          const dpit = dy * 0.0065;
+          cam.yaw += dyaw;
+          cam.pitch = U.clamp(cam.pitch + dpit, -1.25, 1.25);
+          inertiaY = dyaw; inertiaP = dpit;
           autoSpin = false;
           if (tgSpin && tgSpin.set) tgSpin.set(false);
           // 同步滑块，防止之后拖动滑块把视角「拉回去」
