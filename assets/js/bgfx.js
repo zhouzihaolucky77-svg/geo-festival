@@ -13,6 +13,8 @@
 
   let W = 0, H = 0, DPR = 1;
   let stars = [];
+  let meteors = [];
+  let nextMeteor = 900;
   let blobs = [];
   let running = true;
   let last = 0;
@@ -82,6 +84,48 @@
       ctx.fill();
     }
 
+    // 流星雨
+    if (!reduce) {
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i];
+        m.x += m.vx;
+        m.y += m.vy;
+        m.life++;
+        const p = m.life / m.ttl;
+        if (p >= 1 || m.y > H + 120 || m.x < -200 || m.x > W + 200) {
+          meteors.splice(i, 1);
+          continue;
+        }
+        // 淡入淡出
+        const a = p < 0.15 ? p / 0.15 : (1 - (p - 0.15) / 0.85);
+        const tailX = m.x - m.vx * (m.len / 7);
+        const tailY = m.y - m.vy * (m.len / 7);
+
+        const g = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
+        g.addColorStop(0, `rgba(255,255,255,${a})`);
+        g.addColorStop(0.18, `rgba(200,235,255,${0.75 * a})`);
+        g.addColorStop(0.55, `rgba(140,200,255,${0.28 * a})`);
+        g.addColorStop(1, 'rgba(110,180,255,0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = m.w;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(tailX, tailY);
+        ctx.stroke();
+
+        // 头部亮点
+        const hg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 9 + m.w * 3);
+        hg.addColorStop(0, `rgba(255,255,255,${a})`);
+        hg.addColorStop(0.35, `rgba(190,235,255,${0.45 * a})`);
+        hg.addColorStop(1, 'rgba(150,215,255,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 6 + m.w * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     // 底部地平辉光
     const hg = ctx.createLinearGradient(0, H * 0.72, 0, H);
     hg.addColorStop(0, 'rgba(30,80,140,0)');
@@ -95,6 +139,24 @@
     requestAnimationFrame(loop);
     if (ts - last < STEP) return;
     last = ts;
+    // 定时生成流星
+    const gap = W > 900 ? 300 : 620;
+    nextMeteor -= STEP;
+    if (nextMeteor <= 0 && !reduce && meteors.length < 12) {
+      nextMeteor = gap * (0.55 + Math.random() * 0.9);
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const big = Math.random() < 0.18;
+      meteors.push({
+        x: dir > 0 ? -80 - Math.random() * W * 0.2 : W + 80 + Math.random() * W * 0.2,
+        y: -60 - Math.random() * H * 0.35,
+        vx: dir * (2.6 + Math.random() * 2.6),
+        vy: 4.4 + Math.random() * 3.0,
+        len: 220 + Math.random() * 320,
+        life: 0,
+        ttl: 55 + Math.random() * 45,
+        w: (big ? 2.4 : 1.2) + Math.random() * 1.6
+      });
+    }
     draw(ts);
   };
 
@@ -104,6 +166,11 @@
     requestAnimationFrame(loop);
   };
   const stop = () => { running = false; };
+
+  // 调试：手动放一颗流星（也用于截图验证）
+  window.__spawnMeteor = () => {
+    meteors.push({ x: W * 0.85, y: -40, vx: -3.4, vy: 6.2, len: 320, life: 0, ttl: 70, w: 2.2 });
+  };
 
   build();
   if (reduce) draw(0); else requestAnimationFrame(loop);
