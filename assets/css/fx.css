@@ -118,36 +118,8 @@ main {
 }
 
 
-/* ---------- 首页背景地球 ---------- */
-.hero {
-  position: relative;
-  isolation: isolate;
-}
-.hero-globe {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  transform: translate(-50%, -50%);
-  width: min(1120px, 120vw);
-  height: min(1120px, 120vw);
-  z-index: -1;
-  pointer-events: none;
-  opacity: .52;
-  filter: saturate(1.12) contrast(1.04);
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 34%, rgba(0,0,0,.5) 54%, transparent 70%);
-  mask-image: radial-gradient(circle at 50% 50%, #000 34%, rgba(0,0,0,.5) 54%, transparent 70%);
-}
+
 /* 地球之上的暗角：保证标题可读 */
-.hero::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 62% 52% at 50% 44%, rgba(5,9,18,.86) 0%, rgba(5,9,18,.55) 46%, rgba(5,9,18,0) 72%),
-    linear-gradient(180deg, rgba(5,9,18,.55) 0%, rgba(5,9,18,0) 22%, rgba(5,9,18,0) 74%, rgba(5,9,18,.75) 100%);
-}
 @media (max-width: 720px) {
   .hero-globe {
     width: 150vw;
@@ -284,3 +256,5 @@ main {
 @media (max-width: 720px) {
   .card-thumb { margin: -18px -18px 14px; }
 }
+
+
