@@ -2051,6 +2051,49 @@ main {
   .first-hint { animation: none; }
 }
 
+
+/* ---------- 导航滚动状态 ---------- */
+.topbar { transition: background .3s ease, box-shadow .3s ease, backdrop-filter .3s ease; }
+.topbar.scrolled,
+.app-header.scrolled {
+  background: rgba(6, 11, 22, .82);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 1px 0 rgba(148, 180, 255, .10), 0 8px 30px rgba(0, 0, 0, .35);
+}
+.topnav a { transition: color .22s ease, opacity .22s ease, transform .22s ease; }
+.topnav a:hover { transform: translateY(-1px); }
+
+/* ---------- 回到顶部 ---------- */
+.back-top {
+  position: fixed;
+  right: clamp(14px, 3vw, 34px);
+  bottom: clamp(16px, 4vh, 34px);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #cbe9ff;
+  font-size: 17px;
+  background: rgba(10, 20, 38, .82);
+  border: 1px solid rgba(34, 211, 238, .35);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .38), 0 0 20px rgba(34, 211, 238, .12);
+  opacity: 0;
+  transform: translateY(14px) scale(.92);
+  pointer-events: none;
+  transition: opacity .3s ease, transform .3s cubic-bezier(.22,.68,.36,1), box-shadow .3s ease;
+  z-index: 30;
+}
+.back-top.show { opacity: 1; transform: none; pointer-events: auto; }
+.back-top:hover {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .45), 0 0 28px rgba(34, 211, 238, .28);
+  border-color: rgba(34, 211, 238, .65);
+}
+.back-top:active { transform: scale(.94); }
+
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b1024'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%2322d3ee'/%3E%3Cellipse cx='32' cy='32' rx='27' ry='11' fill='none' stroke='%23f0a020' stroke-width='2.5'/%3E%3C/svg%3E" />
 </head>
@@ -6337,6 +6380,25 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       bg.addColorStop(1, '#05080f');
       c.fillStyle = bg;
       c.fillRect(0, 0, w, h);
+
+      /* --- 背景氛围：高空星空 + 地面辉光 --- */
+      {
+        const starSeed = (i) => ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+        for (let i = 0; i < 90; i++) {
+          const sx = starSeed(i) * w;
+          const sy = starSeed(i + 77) * h * 0.55;
+          const a = 0.10 + starSeed(i + 31) * 0.35;
+          c.fillStyle = `rgba(200,225,255,${a})`;
+          c.beginPath();
+          c.arc(sx, sy, 0.5 + starSeed(i + 53) * 0.9, 0, U.TAU);
+          c.fill();
+        }
+        const gg = c.createLinearGradient(0, h * 0.72, 0, h);
+        gg.addColorStop(0, 'rgba(40,120,190,0)');
+        gg.addColorStop(1, 'rgba(40,130,200,.16)');
+        c.fillStyle = gg;
+        c.fillRect(0, h * 0.72, w, h * 0.28);
+      }
 
       const padL = w > 700 ? 66 : 52;
       const padR = w > 700 ? Math.min(300, w * 0.30) : 14;
@@ -11204,6 +11266,31 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
   };
 
   window.addEventListener('hashchange', route);
+
+  /* ---------------- 导航滚动收缩 + 回到顶部 ---------------- */
+  (() => {
+    const nav = document.querySelector('.topnav');
+    const bar = document.querySelector('.topbar') || nav;
+    let lastY = 0;
+    const onScroll = () => {
+      const y = window.scrollY || 0;
+      if (bar) bar.classList.toggle('scrolled', y > 12);
+      if (nav) nav.classList.toggle('compact', y > 120);
+      lastY = y;
+      if (backTop) backTop.classList.toggle('show', y > 700);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    const backTop = document.createElement('button');
+    backTop.type = 'button';
+    backTop.className = 'back-top';
+    backTop.setAttribute('aria-label', '回到顶部');
+    backTop.innerHTML = '<span>↑</span>';
+    backTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    document.body.appendChild(backTop);
+    onScroll();
+  })();
+
 
   /* ---------------- 启动 ---------------- */
   const boot = () => {
