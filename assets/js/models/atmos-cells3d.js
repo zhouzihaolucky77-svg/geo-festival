@@ -80,7 +80,7 @@
     const draw = (c, w, h, t) => {
       const dt = lastT ? Math.min(0.05, t - lastT) : 0.016;
       lastT = t;
-      if (autoSpin) cam.yaw += dt * 0.09;
+      if (autoSpin) cam.yaw += dt * 0.15;
       spin = U.deg(cam.yaw);
       camObj = T.camera(cam);
       const cm = camObj;
@@ -243,10 +243,11 @@
 
       // 视角状态
       {
-        const label = autoSpin ? '视角：自动旋转' : '视角：手动';
+        const label = autoSpin ? '视角：自动旋转' : '视角：手动（点此恢复）';
         const col = autoSpin ? 'rgba(140,200,240,.75)' : accent;
         const tw = label.length * 11.5;
         c.save();
+        tagRect = { x: w - tw - 26, y: 14, w: tw + 16, h: 20 };
         U.roundRect(c, w - tw - 26, 14, tw + 16, 20, 6);
         c.fillStyle = 'rgba(8,16,30,.7)';
         c.fill();
@@ -268,6 +269,7 @@
     let dragging = false;
     let moved = 0;
     let sTiltRef = null;
+    let tagRect = null;
     const stage = U.stage(box, draw, {
       pointer: true,
       onPointer: (type, x, y, e, dx, dy) => {
@@ -285,6 +287,14 @@
         } else if (type === 'up') {
           // 轻点（几乎没移动）才算选择，拖动一律只旋转
           if (moved < 7) {
+            // 点在右上角「视角」标签上 → 切换自动旋转
+            if (tagRect && x >= tagRect.x && x <= tagRect.x + tagRect.w &&
+                y >= tagRect.y && y <= tagRect.y + tagRect.h) {
+              autoSpin = !autoSpin;
+              if (tgSpin && tgSpin.set) tgSpin.set(autoSpin);
+              dragging = false;
+              return;
+            }
             try {
               const hit = hits.find((q) => Math.hypot(x - q.x, y - q.y) < 30);
               if (hit) {
