@@ -132,7 +132,7 @@
   })();
 
   /* ---------------- 卡片 ---------------- */
-  const card = (m) => {
+  const card = (m, idx) => {
     const cat = G.categories.find((c) => c.key === m.cat) || G.categories[0];
     const a = document.createElement('a');
     a.className = 'card';
@@ -141,7 +141,7 @@
     a.innerHTML = `
       <div class="card-top">
         <span class="card-icon">${icon(cat.icon, 24)}</span>
-        <span class="card-time">${m.minutes} 分钟</span>
+        <span class="card-time">${String((idx ?? 0) + 1).padStart(2, '0')} · ${m.minutes} 分钟</span>
       </div>
       <span class="tag">${m.tag}</span>
       <h3>${m.title}</h3>
@@ -155,6 +155,55 @@
     return a;
   };
 
+  /* ---------------- 首页地球 ---------------- */
+  let heroRaf = 0;
+  const startHeroGlobe = (sec) => {
+    if (heroRaf) { cancelAnimationFrame(heroRaf); heroRaf = 0; }
+    const cv = sec.querySelector('.hero-globe');
+    if (!cv || !G.earth || !G.td || !G.earth.drawRealistic) return;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ctx = cv.getContext('2d');
+    let last = 0;
+    const FPS = 30, STEP = 1000 / FPS;
+    let yaw = 1.9;
+
+    const size = () => {
+      const r = cv.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.max(2, Math.floor(r.width * dpr));
+      cv.height = Math.max(2, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: r.width, h: r.height };
+    };
+    let dim = size();
+    const onResize = () => { dim = size(); };
+
+    const draw = (ts) => {
+      heroRaf = requestAnimationFrame(draw);
+      if (ts - last < STEP) return;
+      last = ts;
+      if (!reduce) yaw += 0.0009;
+      // 首帧布局可能还没完成，尺寸为 0 时重新测量
+      if (dim.w < 10 || dim.h < 10) dim = size();
+      const w = dim.w, h = dim.h;
+      if (w < 10 || h < 10) return;
+      const cam = G.td.camera({ yaw, pitch: 0.34, dist: 2.35 });
+      ctx.clearRect(0, 0, w, h);
+      try {
+        // R 是世界坐标半径（固定为 1），屏幕大小由 dist 控制
+        G.earth.drawRealistic(ctx, cam, w, h, 1, { sample: w > 620 ? 220 : 150, clouds: true, cloudWind: 0.7 });
+      } catch (e) { /* 忽略首帧 */ }
+    };
+
+    window.addEventListener('resize', onResize, { passive: true });
+    draw(0);
+    sec.__heroCleanup = () => {
+      cancelAnimationFrame(heroRaf);
+      heroRaf = 0;
+      window.removeEventListener('resize', onResize);
+    };
+  };
+
   /* ---------------- 页面：首页 ---------------- */
   const renderHome = () => {
     const sec = document.createElement('div');
@@ -164,6 +213,7 @@
 
     sec.innerHTML = `
       <section class="hero">
+        <canvas class="hero-globe" aria-hidden="true"></canvas>
         <p class="hero-eyebrow">
           <span class="eyebrow-dot"></span><span>${G.site.school}<span class="eyebrow-sub">（中山市外国语学校）</span> · ${G.site.year} 地理科创节</span>
         </p>
@@ -235,10 +285,11 @@
 
       const grid = document.createElement('div');
       grid.className = 'grid';
-      G.modelsByCat(c.key).forEach((m) => grid.append(card(m)));
+      G.modelsByCat(c.key).forEach((m, i) => grid.append(card(m, i)));
       sec.append(grid);
     });
 
+    startHeroGlobe(sec);
     return sec;
   };
 
@@ -264,7 +315,7 @@
       grid.innerHTML = '';
       G.models
         .filter((m) => key === 'all' || m.cat === key)
-        .forEach((m) => grid.append(card(m)));
+        .forEach((m, i) => grid.append(card(m, i)));
     };
 
     allCats.forEach((c, i) => {
@@ -663,6 +714,10 @@
 
   /* ---------------- 路由 ---------------- */
   const destroyActive = () => {
+    const hv = document.querySelector('.hero-globe');
+    if (hv && hv.parentElement && hv.parentElement.__heroCleanup) {
+      try { hv.parentElement.__heroCleanup(); } catch (e) {}
+    }
     if (activeModel) {
       try { activeModel.destroy?.(); } catch (e) { console.warn(e); }
       activeModel = null;
@@ -676,6 +731,8 @@
       else a.removeAttribute('aria-current');
     });
   };
+
+  let revealIO = null;
 
   const route = () => {
     destroyActive();
@@ -704,6 +761,23 @@
     }
 
     app.replaceChildren(view);
+    // 页面进场动效
+    view.classList.add('view-anim');
+    // 滚动揭示：为卡片与分区加上渐显
+    try {
+      const targets = view.querySelectorAll('.section, .model-card, .cat-card, .cr-section, .team-card, .about-card');
+      targets.forEach((el, i) => {
+        el.classList.add('reveal');
+        el.style.transitionDelay = Math.min(i * 40, 260) + 'ms';
+      });
+      if (revealIO) revealIO.disconnect();
+      revealIO = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) { e.target.classList.add('in'); revealIO.unobserve(e.target); }
+        }
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+      targets.forEach((el) => revealIO.observe(el));
+    } catch (err) { /* 忽略 */ }
     setNav(navName);
     document.querySelector('.topnav')?.classList.remove('open');
     navToggle.setAttribute('aria-expanded', 'false');
