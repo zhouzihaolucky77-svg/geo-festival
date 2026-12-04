@@ -66,6 +66,16 @@
 
   G.models_impl = G.models_impl || {};
 
+  /* 真实卫星底图（NASA Blue Marble） */
+  let earthImg = null;
+  (function loadEarth() {
+    const im = new Image();
+    im.onload = () => { earthImg = im; };
+    im.src = 'assets/img/earth-day.jpg';
+  })();
+
+
+
   G.models_impl['ocean-currents'] = function (root, ctxInfo) {
     const accent = ctxInfo.accent;
     const { box, shell } = U.stageShell(root, {
@@ -114,6 +124,31 @@
       const oy = h * 0.07;
       const ox = pan;
 
+      /* ---- 真实卫星底图（暗化冷调，作为洋流底衬） ---- */
+      if (earthImg) {
+        c.save();
+        c.beginPath();
+        c.rect(ox, oy, mapW, mapH);
+        c.clip();
+        c.filter = 'brightness(0.58) saturate(0.72) contrast(1.06)';
+        for (const dx of [-mapW, 0, mapW]) {
+          c.drawImage(earthImg, ox + dx, oy, mapW, mapH);
+        }
+        c.filter = 'none';
+        c.globalCompositeOperation = 'multiply';
+        c.fillStyle = 'rgba(26,86,140,.62)';
+        c.fillRect(ox, oy, mapW, mapH);
+        c.globalCompositeOperation = 'source-over';
+        const fade = c.createLinearGradient(0, oy, 0, oy + mapH);
+        fade.addColorStop(0, 'rgba(6,16,30,.55)');
+        fade.addColorStop(0.18, 'rgba(6,16,30,0)');
+        fade.addColorStop(0.82, 'rgba(6,16,30,0)');
+        fade.addColorStop(1, 'rgba(6,16,30,.55)');
+        c.fillStyle = fade;
+        c.fillRect(ox, oy, mapW, mapH);
+        c.restore();
+      }
+
       // 经纬网
       c.save();
       c.strokeStyle = 'rgba(120,160,210,.10)';
@@ -133,17 +168,27 @@
 
       // 陆地
       for (const poly of LAND) {
+        if (earthImg) break;   // 有卫星底图时不再画简化陆地，避免错位
         c.beginPath();
         poly.forEach(([lon, lat], i) => {
           const p = P(lon, lat, mapW, mapH, ox);
           if (i === 0) c.moveTo(p.x, oy + p.y); else c.lineTo(p.x, oy + p.y);
         });
         c.closePath();
-        c.fillStyle = 'rgba(46,62,58,.92)';
-        c.fill();
-        c.strokeStyle = 'rgba(120,170,150,.35)';
-        c.lineWidth = 1;
-        c.stroke();
+        // 有卫星底图时只做轻描边，避免"双重大陆"
+        if (earthImg) {
+          c.fillStyle = 'rgba(150,200,180,.05)';
+          c.fill();
+          c.strokeStyle = 'rgba(160,215,195,.30)';
+          c.lineWidth = 0.9;
+          c.stroke();
+        } else {
+          c.fillStyle = 'rgba(46,62,58,.92)';
+          c.fill();
+          c.strokeStyle = 'rgba(120,170,150,.35)';
+          c.lineWidth = 1;
+          c.stroke();
+        }
       }
 
       // 赤道文字
