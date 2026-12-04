@@ -139,6 +139,9 @@
     a.href = `#/model/${m.id}`;
     a.style.setProperty('--accent', m.accent);
     a.innerHTML = `
+      <div class="card-thumb">
+        <img src="${(window.__THUMBS__ && window.__THUMBS__[m.id]) || `assets/img/thumbs/${m.id}.jpg`}" alt="${m.title} 预览" loading="lazy" decoding="async" />
+      </div>
       <div class="card-top">
         <span class="card-icon">${icon(cat.icon, 24)}</span>
         <span class="card-time">${String((idx ?? 0) + 1).padStart(2, '0')} · ${m.minutes} 分钟</span>
