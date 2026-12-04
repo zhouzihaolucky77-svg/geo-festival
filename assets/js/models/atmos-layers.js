@@ -84,6 +84,25 @@
       c.fillStyle = bg;
       c.fillRect(0, 0, w, h);
 
+      /* --- 背景氛围：高空星空 + 地面辉光 --- */
+      {
+        const starSeed = (i) => ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+        for (let i = 0; i < 90; i++) {
+          const sx = starSeed(i) * w;
+          const sy = starSeed(i + 77) * h * 0.55;
+          const a = 0.10 + starSeed(i + 31) * 0.35;
+          c.fillStyle = `rgba(200,225,255,${a})`;
+          c.beginPath();
+          c.arc(sx, sy, 0.5 + starSeed(i + 53) * 0.9, 0, U.TAU);
+          c.fill();
+        }
+        const gg = c.createLinearGradient(0, h * 0.72, 0, h);
+        gg.addColorStop(0, 'rgba(40,120,190,0)');
+        gg.addColorStop(1, 'rgba(40,130,200,.16)');
+        c.fillStyle = gg;
+        c.fillRect(0, h * 0.72, w, h * 0.28);
+      }
+
       const padL = w > 700 ? 66 : 52;
       const padR = w > 700 ? Math.min(300, w * 0.30) : 14;
       const padT = 34, padB = 46;
