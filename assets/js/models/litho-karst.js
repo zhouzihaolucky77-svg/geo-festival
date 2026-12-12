@@ -31,17 +31,32 @@
   };
 
   // 地表石峰（固定位置：只随溶蚀变化，不随机跳动）
+  // 分三带铺满整块地：后排峰丛密、中排塔状、前部稀疏散布
   const PEAKS = [];
-  for (let i = 0; i < 30; i++) {
-    const r1 = hash(i * 3 + 1), r2 = hash(i * 7 + 2), r3 = hash(i * 11 + 5);
-    PEAKS.push({
-      u: 0.05 + r1 * 0.74,
-      v: 0.05 + r2 * 0.82,
-      h: 0.45 + r3 * 0.75,
-      w: 0.030 + r1 * 0.020
-    });
+  const pushPeak = (u, v, hh, ww) => PEAKS.push({ u, v, h: hh, w: ww });
+  // 后排（远处）——峰丛，密
+  for (let i = 0; i < 11; i++) {
+    const u = 0.06 + (i / 10) * 0.86 + (hash(i * 3.1) - 0.5) * 0.05;
+    const v = 0.80 + hash(i * 7.3) * 0.16;
+    pushPeak(u, v, 0.72 + hash(i * 11.7) * 0.42, 0.026 + hash(i * 5.5) * 0.012);
   }
-  PEAKS.sort((a, b) => a.v - b.v);   // 由远及近画
+  // 中排——峰林，塔高
+  for (let i = 0; i < 9; i++) {
+    const u = 0.08 + (i / 8) * 0.82 + (hash(i * 4.9) - 0.5) * 0.06;
+    const v = 0.44 + hash(i * 8.7) * 0.18;
+    pushPeak(u, v, 0.80 + hash(i * 12.3) * 0.48, 0.024 + hash(i * 6.1) * 0.010);
+  }
+  // 前部——零散孤峰
+  for (let i = 0; i < 6; i++) {
+    const u = 0.10 + (i / 5) * 0.72 + (hash(i * 2.7) - 0.5) * 0.07;
+    const v = 0.14 + hash(i * 9.3) * 0.16;
+    pushPeak(u, v, 0.55 + hash(i * 13.1) * 0.35, 0.020 + hash(i * 3.9) * 0.008);
+  }
+  // 天坑附近留空，免得挡住坑口
+  const PEAKS_KEEP = PEAKS.filter((q) => !(Math.abs(q.u - 0.62) < 0.14 && Math.abs(q.v - 0.50) < 0.22));
+  PEAKS.length = 0;
+  PEAKS_KEEP.forEach((q) => PEAKS.push(q));
+  PEAKS.sort((a, b) => b.v - a.v);   // 由远及近画
 
   G.models_impl = G.models_impl || {};
 
@@ -60,505 +75,628 @@
     let rainDrops = [];
 
     /* ---------------- 绘制 ---------------- */
+    // 等轴测剖切块：顶面草地 + 前壁岩层 + 洞内空腔
     const draw = (c, w, h, t) => {
       c.clearRect(0, 0, w, h);
 
-      // 背景
-      const bg = c.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#0b1a2b');
-      bg.addColorStop(0.6, '#0a1522');
-      bg.addColorStop(1, '#060b13');
+      /* ---------- 背景 ---------- */
+      const bg = c.createLinearGradient(0, 0, w * 0.4, h);
+      bg.addColorStop(0, '#081420');
+      bg.addColorStop(0.55, '#0a1826');
+      bg.addColorStop(1, '#05090f');
       c.fillStyle = bg;
+      c.fillRect(0, 0, w, h);
+      const glow = c.createRadialGradient(w * 0.46, h * 0.38, 10, w * 0.46, h * 0.38, w * 0.62);
+      glow.addColorStop(0, 'rgba(70,120,160,.16)');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = glow;
       c.fillRect(0, 0, w, h);
 
       const p = prog;
       const e = U.clamp(p * p * 0.5 + p * 0.5, 0, 1);
 
-      /* ---- 地块几何 ---- */
+      /* ---------- 几何：整块 ---------- */
       const narrow = w < 720;
-      const X0 = narrow ? 26 : Math.max(70, w * 0.085);
-      const X1 = w - (narrow ? 34 : Math.max(74, w * 0.10)) - (narrow ? 26 : 74);
-      const Y0 = Math.max(150, h * 0.38);
-      const Y1 = h - (narrow ? 74 : 92);
-      const DX = narrow ? 40 : 150;     // 纵深（右上）
-      const DY = narrow ? 20 : 86;
+      const W = Math.min(w * (narrow ? 0.76 : 0.585), 700);   // 前壁宽
+      const Dx = W * 0.185;                                    // 纵深横向分量
+      const Dy = W * 0.150;                                    // 纵深竖向分量
+      const Depth = Math.min(h * (narrow ? 0.38 : 0.42), 290);
+      const x0 = (w - W - Dx) * 0.5;
+      const y0 = h * 0.5 + Depth * 0.10 - Dy * 0.10;
+      const x1 = x0 + W;
+      const y1 = y0 + Depth;
 
-      const top = (u, v) => ({
-        x: X0 + u * (X1 - X0) + v * DX,
-        y: Y0 - v * DY
+      // 顶面四角
+      const PA = { x: x0 + Dx, y: y0 - Dy };   // 左后
+      const PB = { x: x1 + Dx, y: y0 - Dy };   // 右后
+      const PC = { x: x1, y: y0 };             // 右前
+      const PD = { x: x0, y: y0 };             // 左前
+
+      // 顶面 (u 沿前边, v 沿纵深) → 屏幕
+      const topPt = (u, v) => ({
+        x: PD.x + W * u + Dx * v,
+        y: PD.y - Dy * v
       });
 
-      /* ---- 右侧面 ---- */
-      {
-        const gs = c.createLinearGradient(X1, Y0, X1 + DX, Y0 - DY);
-        gs.addColorStop(0, '#3b3128');
-        gs.addColorStop(1, '#241d17');
-        c.beginPath();
-        c.moveTo(X1, Y0); c.lineTo(X1 + DX, Y0 - DY);
-        c.lineTo(X1 + DX, Y1 - DY); c.lineTo(X1, Y1);
-        c.closePath();
-        c.fillStyle = gs;
-        c.fill();
-        // 侧面的层理
-        c.save();
-        c.beginPath();
-        c.moveTo(X1, Y0); c.lineTo(X1 + DX, Y0 - DY);
-        c.lineTo(X1 + DX, Y1 - DY); c.lineTo(X1, Y1);
-        c.closePath();
-        c.clip();
-        for (let k = 0; k < 8; k++) {
-          const yy = Y0 + (Y1 - Y0) * (k / 8) + 6;
-          c.beginPath();
-          c.moveTo(X1, yy); c.lineTo(X1 + DX, yy - DY);
-          c.strokeStyle = 'rgba(20,14,10,.35)';
-          c.lineWidth = 2;
-          c.stroke();
-        }
-        c.restore();
-      }
-
-      /* ---- 正面剖面：岩层 ---- */
-      const bands = [
-        { c1: '#6d5b45', c2: '#5a4a37' },   // 表层土
-        { c1: '#96876f', c2: '#7b6c57' },
-        { c1: '#a89a80', c2: '#8a7c66' },
-        { c1: '#6e6353', c2: '#574d3f' },
-        { c1: '#9b8d74', c2: '#7d7159' },
-        { c1: '#5f5646', c2: '#4a4234' }
-      ];
-      const soilH = Math.max(10, (Y1 - Y0) * 0.055);
+      /* ---------- 右侧壁 ---------- */
+      const sideG = c.createLinearGradient(x1, 0, x1 + Dx, 0);
+      sideG.addColorStop(0, '#3a2a1c');
+      sideG.addColorStop(0.5, '#2c1f14');
+      sideG.addColorStop(1, '#1c130c');
+      c.beginPath();
+      c.moveTo(PC.x, PC.y); c.lineTo(PB.x, PB.y);
+      c.lineTo(PB.x, PB.y + Depth); c.lineTo(PC.x, PC.y + Depth);
+      c.closePath();
+      c.fillStyle = sideG;
+      c.fill();
+      // 侧壁岩层横纹
       c.save();
       c.beginPath();
-      c.rect(X0, Y0, X1 - X0, Y1 - Y0);
+      c.moveTo(PC.x, PC.y); c.lineTo(PB.x, PB.y);
+      c.lineTo(PB.x, PB.y + Depth); c.lineTo(PC.x, PC.y + Depth);
+      c.closePath();
       c.clip();
-      // 土层
-      c.fillStyle = '#5d6b43';
-      c.fillRect(X0, Y0, X1 - X0, soilH);
-      c.fillStyle = '#4b5736';
-      c.fillRect(X0, Y0 + soilH * 0.55, X1 - X0, soilH * 0.45);
-      // 岩层
-      const yTop = Y0 + soilH, yBot = Y1;
-      const n = bands.length;
-      for (let k = 0; k < n; k++) {
-        const ya = yTop + (yBot - yTop) * (k / n);
-        const yb = yTop + (yBot - yTop) * ((k + 1) / n);
-        const gb = c.createLinearGradient(0, ya, 0, yb);
-        const band = bands[k];
-        gb.addColorStop(0, band.c1 || '#8d7f6b');
-        gb.addColorStop(1, band.c2 || '#736655');
-        c.fillStyle = gb;
-        c.fillRect(X0, ya, X1 - X0, yb - ya + 0.6);
-        // 层理线
+      for (let i = 1; i < 9; i++) {
+        const fy = i / 9;
         c.beginPath();
-        c.moveTo(X0, ya);
-        for (let x = 0; x <= 12; x++) {
-          const px = X0 + (X1 - X0) * (x / 12);
-          c.lineTo(px, ya + Math.sin(x * 1.1 + k) * 1.6);
+        c.moveTo(PC.x, PC.y + Depth * fy);
+        c.lineTo(PB.x, PB.y + Depth * fy);
+        c.strokeStyle = 'rgba(0,0,0,.30)';
+        c.lineWidth = 1.1;
+        c.stroke();
+      }
+      c.restore();
+      // 侧壁外缘高光
+      c.beginPath();
+      c.moveTo(PC.x, PC.y); c.lineTo(PB.x, PB.y);
+      c.strokeStyle = 'rgba(255,220,170,.20)';
+      c.lineWidth = 1.2;
+      c.stroke();
+
+      /* ---------- 前壁：岩层 ---------- */
+      c.save();
+      c.beginPath();
+      c.rect(x0, y0, W, Depth);
+      c.clip();
+
+      // 底泥
+      c.fillStyle = '#4a3423';
+      c.fillRect(x0, y0, W, Depth);
+
+      // 石灰岩层：8 层，每层顶边带轻微起伏
+      const NLAY = 8;
+      const layH = Depth / NLAY;
+      const layEdge = (i) => {
+        // 第 i 条层界（0 = 顶面，NLAY = 底）
+        const ya = y0 + layH * i;
+        const arr = [];
+        for (let xx = 0; xx <= W; xx += 10) {
+          const wob = Math.sin(xx * 0.019 + i * 1.7) * 2.4 + Math.sin(xx * 0.0067 + i * 0.9) * 1.8;
+          arr.push(ya + (i === 0 || i === NLAY ? 0 : wob));
         }
-        c.strokeStyle = 'rgba(40,32,22,.35)';
-        c.lineWidth = 1.4;
+        return arr;
+      };
+      const EDGES = [];
+      for (let i = 0; i <= NLAY; i++) EDGES.push(layEdge(i));
+      const LAYCOL = [
+        ['#5d4128', '#4a3220'],
+        ['#7d5a38', '#6a4a2c'],
+        ['#96714a', '#83603c'],
+        ['#ab8a5f', '#977851'],
+        ['#8e6d47', '#7a5c3a'],
+        ['#b99a6d', '#a5875e'],
+        ['#84643f', '#705235'],
+        ['#a1815a', '#8d7050']
+      ];
+      for (let i = 0; i < NLAY; i++) {
+        const top = EDGES[i];
+        const bot = EDGES[i + 1];
+        const g2 = c.createLinearGradient(x0, y0 + layH * i, x0, y0 + layH * (i + 1));
+        g2.addColorStop(0, LAYCOL[i][0]);
+        g2.addColorStop(1, LAYCOL[i][1]);
+        c.beginPath();
+        c.moveTo(x0, top[0]);
+        for (let k = 1; k < top.length; k++) c.lineTo(x0 + k * 10, top[k]);
+        for (let k = bot.length - 1; k >= 0; k--) c.lineTo(x0 + k * 10, bot[k]);
+        c.closePath();
+        c.fillStyle = g2;
+        c.fill();
+        // 层界描线
+        c.beginPath();
+        c.moveTo(x0, top[0]);
+        for (let k = 1; k < top.length; k++) c.lineTo(x0 + k * 10, top[k]);
+        c.strokeStyle = 'rgba(28,16,8,.42)';
+        c.lineWidth = 1.1;
+        c.stroke();
+      }
+
+      // 岩层颗粒纹理
+      for (let i = 0; i < 320; i++) {
+        const rx = x0 + hash(i * 2.3) * W;
+        const ry = y0 + hash(i * 5.7 + 1) * Depth;
+        const a = 0.05 + hash(i * 9.1) * 0.10;
+        c.fillStyle = hash(i * 3.3) > 0.5 ? 'rgba(255,240,210,' + a + ')' : 'rgba(20,12,6,' + a + ')';
+        c.fillRect(rx, ry, 1.6, 1.2);
+      }
+
+      // 竖直节理（裂隙）
+      for (let i = 0; i < 7; i++) {
+        const jx = x0 + W * (0.08 + hash(i * 13.7) * 0.84);
+        const jt = y0 + Depth * 0.12 + hash(i * 7.1) * Depth * 0.2;
+        const jb = y1 - Depth * (0.06 + hash(i * 3.9) * 0.22);
+        c.beginPath();
+        c.moveTo(jx + hash(i) * 6 - 3, jt);
+        c.bezierCurveTo(jx - 4, (jt + jb) * 0.5, jx + 5, (jt + jb) * 0.5, jx + hash(i * 2) * 8 - 4, jb);
+        c.strokeStyle = 'rgba(28,16,8,.30)';
+        c.lineWidth = 1.5;
         c.stroke();
       }
       c.restore();
 
-      /* ---- 溶洞 ---- */
-      const caveOpen = U.clamp((p - 0.06) / 0.94, 0, 1);
-      const cx0 = X0 + (X1 - X0) * 0.10;
-      const cx1 = X0 + (X1 - X0) * 0.94;
-      const midX = (cx0 + cx1) / 2;
-      const caveW = (cx1 - cx0) * (0.28 + 0.62 * caveOpen);
-      const ceilY = Y0 + soilH + (Y1 - Y0) * (0.34 - 0.06 * caveOpen);
-      const floorY = Y0 + soilH + (Y1 - Y0) * (0.52 + 0.30 * caveOpen);
+      /* ---------- 溶洞：带纵深的空腔 ---------- */
+      // 洞的尺度随溶蚀扩大
+      const caveCX = x0 + W * 0.50;
+      const caveCY = y0 + Depth * (0.60 - 0.01 * e);
+      const caveRX = W * (0.255 + 0.155 * e);
+      const caveRY = Depth * (0.215 + 0.135 * e);
 
-      const cavTop = (x) => {
-        const u = (x - (midX - caveW / 2)) / caveW;
-        const bow = Math.sin(Math.PI * U.clamp(u, 0, 1));
-        return ceilY + (1 - bow) * 44 - Math.sin(u * 6.5) * 6;
-      };
-      const cavBot = (x) => {
-        const u = (x - (midX - caveW / 2)) / caveW;
-        const bow = Math.sin(Math.PI * U.clamp(u, 0, 1));
-        return floorY - (1 - bow) * 48 + Math.sin(u * 4.2) * 5;
-      };
+      // 洞顶轮廓（不规则）
+      const caveTop = [];
+      const caveBot = [];
+      const NCT = 16;
+      for (let i = 0; i <= NCT; i++) {
+        const a = Math.PI + (i / NCT) * Math.PI;      // 上半圈
+        const rj = 1 + (hash(i * 4.4) - 0.5) * 0.17;
+        caveTop.push({
+          x: caveCX + Math.cos(a) * caveRX * rj,
+          y: caveCY + Math.sin(a) * caveRY * rj
+        });
+      }
+      for (let i = 0; i <= NCT; i++) {
+        const a = (i / NCT) * Math.PI;                // 下半圈
+        const rj = 1 + (hash(i * 6.1 + 3) - 0.5) * 0.07;
+        caveBot.push({
+          x: caveCX + Math.cos(a) * caveRX * rj,
+          y: caveCY + Math.sin(a) * caveRY * 0.88 * rj
+        });
+      }
 
-      if (caveOpen > 0.02) {
-        c.save();
+      const cavePath = (dx2, dy2, sc) => {
         c.beginPath();
-        c.moveTo(midX - caveW / 2, cavTop(midX - caveW / 2));
-        for (let k = 1; k <= 44; k++) {
-          const x = midX - caveW / 2 + caveW * (k / 44);
-          c.lineTo(x, cavTop(x));
-        }
-        for (let k = 44; k >= 0; k--) {
-          const x = midX - caveW / 2 + caveW * (k / 44);
-          c.lineTo(x, cavBot(x));
-        }
+        const pts = caveTop.concat(caveBot.slice(1, -1));
+        pts.forEach((q, i) => {
+          const qx = caveCX + (q.x - caveCX) * sc + dx2;
+          const qy = caveCY + (q.y - caveCY) * sc + dy2;
+          if (i === 0) c.moveTo(qx, qy); else c.lineTo(qx, qy);
+        });
         c.closePath();
-        const cg = c.createLinearGradient(0, ceilY - 20, 0, floorY + 40);
-        cg.addColorStop(0, 'rgba(28,22,16,.98)');
-        cg.addColorStop(0.5, 'rgba(16,12,9,.99)');
-        cg.addColorStop(1, 'rgba(10,8,6,1)');
-        c.fillStyle = cg;
-        c.fill();
-        c.strokeStyle = 'rgba(120,96,68,.55)';
-        c.lineWidth = 2;
-        c.stroke();
+      };
 
-        c.clip();
+      // 洞内后壁（缩进 + 上移，做出进深）
+      const inDx = -Dx * 0.20;
+      const inDy = -Dy * 0.20;
+      cavePath(inDx, inDy, 0.90);
+      const innerG = c.createLinearGradient(caveCX, caveCY - caveRY, caveCX, caveCY + caveRY);
+      innerG.addColorStop(0, '#120d08');
+      innerG.addColorStop(0.55, '#221a11');
+      innerG.addColorStop(1, '#0d0906');
+      c.fillStyle = innerG;
+      c.fill();
 
-        /* 地下河 */
-        const rivY = floorY + 26;
+      // 洞壁：把前后轮廓之间填成侧壁（上明下暗）
+      c.save();
+      c.beginPath();
+      const outer = caveTop.concat(caveBot.slice(1, -1));
+      outer.forEach((q, i) => { if (i === 0) c.moveTo(q.x, q.y); else c.lineTo(q.x, q.y); });
+      c.closePath();
+      c.clip();
+      // 洞顶内壁（受光）
+      c.beginPath();
+      caveTop.forEach((q, i) => { if (i === 0) c.moveTo(q.x, q.y); else c.lineTo(q.x, q.y); });
+      c.lineTo(caveCX + Dx * 0.2, caveCY - Dy * 0.3);
+      c.closePath();
+      const topWall = c.createLinearGradient(0, caveCY - caveRY, 0, caveCY);
+      topWall.addColorStop(0, 'rgba(120,95,64,.62)');
+      topWall.addColorStop(1, 'rgba(60,44,28,.10)');
+      c.fillStyle = topWall;
+      c.fill();
+      // 洞底内壁（背光）
+      c.beginPath();
+      caveBot.forEach((q, i) => { if (i === 0) c.moveTo(q.x, q.y); else c.lineTo(q.x, q.y); });
+      c.lineTo(caveCX, caveCY + Dy * 0.2);
+      c.closePath();
+      const botWall = c.createLinearGradient(0, caveCY, 0, caveCY + caveRY);
+      botWall.addColorStop(0, 'rgba(40,30,20,.10)');
+      botWall.addColorStop(1, 'rgba(8,5,3,.55)');
+      c.fillStyle = botWall;
+      c.fill();
+      c.restore();
+
+      // 洞穴整体轮廓光（岩—洞交界的高光）
+      cavePath(0, 0, 1);
+      c.strokeStyle = 'rgba(206,182,142,.42)';
+      c.lineWidth = 1.6;
+      c.stroke();
+
+      /* ---------- 洞内：地下河 ---------- */
+      const riverY = caveCY + caveRY * 0.42;
+      const riverH = caveRY * (0.30 + 0.10 * e);
+      c.save();
+      cavePath(0, 0, 1);
+      c.clip();
+      // 河床
+      const rvG = c.createLinearGradient(0, riverY, 0, riverY + riverH);
+      rvG.addColorStop(0, '#1a6b78');
+      rvG.addColorStop(0.4, '#2a8b96');
+      rvG.addColorStop(1, '#0f3f4a');
+      c.fillStyle = rvG;
+      c.beginPath();
+      c.moveTo(caveCX - caveRX * 1.1, riverY);
+      c.lineTo(caveCX + caveRX * 1.1, riverY);
+      c.lineTo(caveCX + caveRX * 1.1, riverY + riverH);
+      c.lineTo(caveCX - caveRX * 1.1, riverY + riverH);
+      c.closePath();
+      c.fill();
+      // 水面高光条纹（缓慢流动）
+      for (let i = 0; i < 5; i++) {
+        const ph = (t * 0.22 + i * 0.27) % 1;
+        const lx = caveCX - caveRX + caveRX * 2 * ph;
         c.beginPath();
-        c.moveTo(midX - caveW / 2, cavBot(midX - caveW / 2));
-        for (let k = 1; k <= 30; k++) {
-          const x = midX - caveW / 2 + caveW * (k / 30);
-          c.lineTo(x, cavBot(x));
-        }
-        for (let k = 30; k >= 0; k--) {
-          const x = midX - caveW / 2 + caveW * (k / 30);
-          c.lineTo(x, cavBot(x) - 44 + Math.sin(k * 0.6 + t * 0.8) * 2);
-        }
+        c.ellipse(lx, riverY + riverH * (0.25 + hash(i * 3) * 0.5),
+          10 + hash(i * 5) * 16, 1.6, 0, 0, U.TAU);
+        c.fillStyle = 'rgba(150,236,240,' + (0.20 + hash(i * 7) * 0.22) + ')';
+        c.fill();
+      }
+      c.restore();
+
+      /* ---------- 洞内：石钟乳 / 石笋 / 石柱 ---------- */
+      c.save();
+      cavePath(0, 0, 1);
+      c.clip();
+      const stalN = narrow ? 8 : 12;
+      for (let i = 0; i < stalN; i++) {
+        const u = (i + 0.5) / stalN;
+        const jitter = (hash(i * 9.7) - 0.5) * 0.055;
+        const bx = caveCX - caveRX * 0.84 + caveRX * 1.68 * (u + jitter);
+        // 洞顶对应 y（近似取上半轮廓）
+        const topY = caveCY - caveRY * Math.sqrt(Math.max(0.04, 1 - Math.pow((bx - caveCX) / caveRX, 2))) * 0.96;
+        const len = caveRY * (0.26 + hash(i * 3.7) * 0.62) * (0.50 + e * 0.62);
+        const wid = 1.15 + hash(i * 5.1) * 1.25;
+        // 石钟乳（从上往下）
+        c.beginPath();
+        c.moveTo(bx - wid, topY);
+        c.quadraticCurveTo(bx - wid * 0.5, topY + len * 0.65, bx, topY + len);
+        c.quadraticCurveTo(bx + wid * 0.5, topY + len * 0.65, bx + wid, topY);
         c.closePath();
-        const rg = c.createLinearGradient(0, rivY - 46, 0, rivY + 16);
-        rg.addColorStop(0, 'rgba(58,168,186,.35)');
-        rg.addColorStop(0.5, 'rgba(86,206,214,.75)');
-        rg.addColorStop(1, 'rgba(120,236,232,.95)');
-        c.fillStyle = rg;
+        const stG = c.createLinearGradient(bx - wid, 0, bx + wid, 0);
+        stG.addColorStop(0, 'rgba(232,220,198,.92)');
+        stG.addColorStop(0.45, 'rgba(198,184,158,.88)');
+        stG.addColorStop(1, 'rgba(120,108,88,.85)');
+        c.fillStyle = stG;
         c.fill();
-        // 水面亮芯
-        c.beginPath();
-        let rs = false;
-        for (let k = 0; k <= 30; k++) {
-          const x = midX - caveW / 2 + caveW * (k / 30);
-          const y = cavBot(x) - 16 + Math.sin(k * 0.6 + t * 0.8) * 1.5;
-          if (!rs) { c.moveTo(x, y); rs = true; } else c.lineTo(x, y);
-        }
-        c.strokeStyle = 'rgba(200,255,255,.55)';
-        c.lineWidth = 2;
-        c.stroke();
 
-        /* 石钟乳 / 石笋 / 石柱 */
-        const grow = U.clamp((p - 0.22) / 0.78, 0, 1);
-        const count = narrow ? 7 : 11;
-        for (let k = 0; k < count; k++) {
-          const u = 0.07 + k * (0.86 / Math.max(1, count - 1));
-          const x = midX - caveW / 2 + caveW * u;
-          const topY = cavTop(x), botY = cavBot(x);
-          const gap = botY - topY;
-          if (gap < 16) continue;
-          const r = hash(k * 9 + 4);
-          const lenS = gap * 0.55 * grow * (0.55 + 0.75 * r);
-          const lenG = gap * 0.45 * grow * (0.5 + 0.8 * hash(k * 5 + 7));
-          const wS = Math.max(3.4, (X1 - X0) * 0.006) * (0.8 + 0.5 * r);
-          const merged = lenS + lenG >= gap * 0.95;
-
-          // 石钟乳
+        // 石笋（从下往上），和石钟乳错开
+        if (i % 2 === 0) {
+          const gx = bx + caveRX * 0.11;
+          const botY = riverY + riverH * 0.15;
+          const gLen = caveRY * (0.22 + hash(i * 8.3) * 0.40) * (0.6 + e * 0.5);
+          const gw = wid * 1.25;
           c.beginPath();
-          c.moveTo(x - wS, topY);
-          c.lineTo(x + wS, topY);
-          c.quadraticCurveTo(x + wS * 0.45, topY + lenS * 0.65, x, topY + lenS);
-          c.quadraticCurveTo(x - wS * 0.45, topY + lenS * 0.65, x - wS, topY);
+          c.moveTo(gx - gw, botY);
+          c.quadraticCurveTo(gx - gw * 0.35, botY - gLen * 0.7, gx, botY - gLen);
+          c.quadraticCurveTo(gx + gw * 0.35, botY - gLen * 0.7, gx + gw, botY);
           c.closePath();
-          const gS = c.createLinearGradient(x - wS, topY, x + wS, topY + lenS);
-          gS.addColorStop(0, 'rgba(226,222,208,.95)');
-          gS.addColorStop(1, 'rgba(176,168,150,.92)');
-          c.fillStyle = gS;
+          const sg = c.createLinearGradient(gx - gw, 0, gx + gw, 0);
+          sg.addColorStop(0, 'rgba(214,202,180,.90)');
+          sg.addColorStop(0.5, 'rgba(175,162,138,.86)');
+          sg.addColorStop(1, 'rgba(104,92,74,.82)');
+          c.fillStyle = sg;
           c.fill();
 
-          // 石笋
-          c.beginPath();
-          c.moveTo(x - wS * 1.05, botY);
-          c.lineTo(x + wS * 1.05, botY);
-          c.quadraticCurveTo(x + wS * 0.5, botY - lenG * 0.6, x, botY - lenG);
-          c.quadraticCurveTo(x - wS * 0.5, botY - lenG * 0.6, x - wS * 1.05, botY);
-          c.closePath();
-          const gG = c.createLinearGradient(x - wS, botY, x + wS, botY - lenG);
-          gG.addColorStop(0, 'rgba(206,200,184,.95)');
-          gG.addColorStop(1, 'rgba(162,154,136,.92)');
-          c.fillStyle = gG;
-          c.fill();
-
-          // 接成石柱
-          if (merged) {
+          // 足够熟的时候，两边接上成石柱
+          if (e > 0.55 && topY + len > botY - gLen - 4) {
             c.beginPath();
-            c.moveTo(x - wS * 0.62, topY);
-            c.lineTo(x + wS * 0.62, topY);
-            c.lineTo(x + wS * 0.86, botY);
-            c.lineTo(x - wS * 0.86, botY);
+            c.moveTo(gx - 2.2, botY - gLen);
+            c.lineTo(gx + 2.2, botY - gLen);
+            c.lineTo(bx + wid * 0.6, topY + len);
+            c.lineTo(bx - wid * 0.6, topY + len);
             c.closePath();
-            c.fillStyle = 'rgba(214,208,192,.97)';
+            c.fillStyle = 'rgba(190,178,152,.85)';
             c.fill();
           }
         }
-        c.restore();
       }
 
-      /* ---- 天坑（顶部塌陷） ---- */
-      const sink = top(0.60, 0.52);
-      const sinkRX = (X1 - X0) * (narrow ? 0.10 : 0.085);
-      const sinkRY = sinkRX * (DY / DX) * 1.05;
-      const sinkOpen = U.clamp((p - 0.30) / 0.7, 0, 1);
+      c.restore();
 
-      /* ---- 顶面（地形） ---- */
+      /* ---------- 洞内：石柱（钟乳石与石笋接上以后成的） ---------- */
+      if (e > 0.28) {
+        const colN = 3;
+        for (let i = 0; i < colN; i++) {
+          const cu = 0.22 + i * 0.30 + hash(i * 7.7) * 0.06;
+          const px2 = caveCX - caveRX * 0.80 + caveRX * 1.60 * cu;
+          const topY2 = caveCY - caveRY * Math.sqrt(Math.max(0.05, 1 - Math.pow((px2 - caveCX) / caveRX, 2))) * 0.92;
+          const botY2 = riverY + riverH * 0.10;
+          const cwid = 3.4 + hash(i * 4.3) * 2.6;
+          const alpha = U.clamp((e - 0.28) * 2.2, 0, 1);
+          c.save();
+          c.globalAlpha = alpha;
+          // 柱身
+          const cg = c.createLinearGradient(px2 - cwid, 0, px2 + cwid, 0);
+          cg.addColorStop(0, 'rgba(226,214,190,.94)');
+          cg.addColorStop(0.38, 'rgba(196,182,156,.92)');
+          cg.addColorStop(1, 'rgba(112,100,80,.88)');
+          c.beginPath();
+          c.moveTo(px2 - cwid * 1.5, botY2);
+          c.quadraticCurveTo(px2 - cwid, (topY2 + botY2) * 0.5, px2 - cwid * 0.6, topY2);
+          c.lineTo(px2 + cwid * 0.6, topY2);
+          c.quadraticCurveTo(px2 + cwid, (topY2 + botY2) * 0.5, px2 + cwid * 1.5, botY2);
+          c.closePath();
+          c.fillStyle = cg;
+          c.fill();
+          // 柱上的横向环纹
+          for (let k = 1; k < 5; k++) {
+            const fy = topY2 + (botY2 - topY2) * (k / 5);
+            c.beginPath();
+            c.moveTo(px2 - cwid * 0.95, fy);
+            c.lineTo(px2 + cwid * 0.95, fy);
+            c.strokeStyle = 'rgba(90,78,60,.22)';
+            c.lineWidth = 0.9;
+            c.stroke();
+          }
+          c.restore();
+        }
+      }
+
+      /* ---------- 顶面草地 ---------- */
       c.save();
       c.beginPath();
-      const t0 = top(0, 0), t1 = top(1, 0), t2 = top(1, 1), t3 = top(0, 1);
-      c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y);
-      c.lineTo(t2.x, t2.y); c.lineTo(t3.x, t3.y);
+      c.moveTo(PA.x, PA.y); c.lineTo(PB.x, PB.y);
+      c.lineTo(PC.x, PC.y); c.lineTo(PD.x, PD.y);
       c.closePath();
-      const gTop = c.createLinearGradient(0, Y0 - DY, 0, Y0 + 10);
-      gTop.addColorStop(0, '#6f8f52');
-      gTop.addColorStop(1, '#54743f');
-      c.fillStyle = gTop;
+      const grG = c.createLinearGradient(PD.x, PD.y - Dy, PC.x, PD.y);
+      grG.addColorStop(0, '#4a7439');
+      grG.addColorStop(0.45, '#5d8c46');
+      grG.addColorStop(1, '#3d6329');
+      c.fillStyle = grG;
       c.fill();
       c.clip();
-
-      // 草地纹理
-      for (let k = 0; k < 90; k++) {
-        const u = hash(k * 13 + 1), v = hash(k * 17 + 3);
-        const q = top(u, v);
-        c.fillStyle = k % 3 ? 'rgba(110,150,80,.28)' : 'rgba(86,120,62,.30)';
+      // 草纹颗粒
+      for (let i = 0; i < 300; i++) {
+        const gu = hash(i * 2.1), gv = hash(i * 5.3);
+        const gp = topPt(gu, gv);
+        const ga = 0.05 + hash(i * 7.7) * 0.13;
+        c.fillStyle = hash(i * 3.7) > 0.5
+          ? 'rgba(160,210,120,' + ga + ')'
+          : 'rgba(26,54,20,' + ga + ')';
+        c.fillRect(gp.x, gp.y, 2.6, 1.7);
+      }
+      // 低洼处的深色斑
+      for (let i = 0; i < 7; i++) {
+        const lp = topPt(0.12 + hash(i * 4.4) * 0.72, 0.15 + hash(i * 8.1) * 0.66);
         c.beginPath();
-        ell(c, q.x, q.y, DX * 0.10, DY * 0.16, 0, 0, Math.PI * 2);
+        c.ellipse(lp.x, lp.y, W * (0.02 + hash(i * 2.9) * 0.03), W * (0.008 + hash(i * 6.6) * 0.012), 0, 0, U.TAU);
+        c.fillStyle = 'rgba(24,48,20,.20)';
         c.fill();
       }
+      c.restore();
+      // 顶面外缘
+      c.beginPath();
+      c.moveTo(PA.x, PA.y); c.lineTo(PB.x, PB.y);
+      c.lineTo(PC.x, PC.y);
+      c.strokeStyle = 'rgba(196,232,168,.38)';
+      c.lineWidth = 1.3;
+      c.stroke();
+      // 顶面与切面交界的土线
+      c.beginPath();
+      c.moveTo(PD.x, PD.y); c.lineTo(PC.x, PC.y);
+      c.strokeStyle = 'rgba(60,40,22,.55)';
+      c.lineWidth = 1.6;
+      c.stroke();
 
-      // 洼地里的地表水塘
-      const PONDS = narrow ? [[0.30, 0.30, 0.050], [0.47, 0.62, 0.038]] : [[0.30, 0.28, 0.048], [0.46, 0.60, 0.034], [0.74, 0.24, 0.030]];
-      for (const [u, v, rw] of PONDS) {
-        const q = top(u, v);
-        c.fillStyle = 'rgba(70,180,190,.85)';
+      /* ---------- 天坑 + 地下瀑布 ---------- */
+      const sinkU = 0.62, sinkV = 0.50;
+      const sinkP = topPt(sinkU, sinkV);
+      const sinkRX = W * (0.090 + 0.060 * e);
+      const sinkRY = sinkRX * 0.56;
+
+      // 坑口外缘（翻起的土）
+      c.beginPath();
+      c.ellipse(sinkP.x, sinkP.y, sinkRX * 1.14, sinkRY * 1.14, 0, 0, U.TAU);
+      c.fillStyle = 'rgba(70,52,30,.55)';
+      c.fill();
+      // 漏斗：四层逐级缩小下移的椭圆，形成内壁台阶
+      const SINKLV = 5;
+      for (let i = 0; i < SINKLV; i++) {
+        const f = i / SINKLV;
+        const nx = sinkP.x + sinkRX * f * 0.10;
+        const ny = sinkP.y + sinkRY * f * 0.62;
+        const rr = 1 - f * 0.70;
+        const g3 = c.createLinearGradient(nx - sinkRX * rr, 0, nx + sinkRX * rr, 0);
+        // 左壁受光、右壁背光
+        const lv = 1 - f * 0.55;
+        g3.addColorStop(0, 'rgb(' + Math.round(150 * lv) + ',' + Math.round(122 * lv) + ',' + Math.round(84 * lv) + ')');
+        g3.addColorStop(0.45, 'rgb(' + Math.round(96 * lv) + ',' + Math.round(72 * lv) + ',' + Math.round(46 * lv) + ')');
+        g3.addColorStop(1, 'rgb(' + Math.round(44 * lv) + ',' + Math.round(32 * lv) + ',' + Math.round(20 * lv) + ')');
         c.beginPath();
-        ell(c, q.x, q.y, (X1 - X0) * rw, (X1 - X0) * rw * 0.42, 0, 0, Math.PI * 2);
+        c.ellipse(nx, ny, sinkRX * rr, sinkRY * rr, 0, 0, U.TAU);
+        c.fillStyle = g3;
         c.fill();
-        c.strokeStyle = 'rgba(160,240,240,.5)';
+      }
+      // 坑底洞口（通到底下的溶洞）
+      c.beginPath();
+      c.ellipse(sinkP.x + sinkRX * 0.05, sinkP.y + sinkRY * 0.72, sinkRX * 0.26, sinkRY * 0.22, 0, 0, U.TAU);
+      c.fillStyle = '#080503';
+      c.fill();
+      // 坑口高光边
+      c.beginPath();
+      c.ellipse(sinkP.x, sinkP.y, sinkRX * 1.14, sinkRY * 1.14, 0, Math.PI * 1.02, Math.PI * 1.92);
+      c.strokeStyle = 'rgba(214,232,180,.50)';
+      c.lineWidth = 1.5;
+      c.stroke();
+
+      // 洞内天窗（瀑布从那下来）
+      const fallX = caveCX - caveRX * 0.42;
+      const fallTop = caveCY - caveRY * 0.92;
+      c.save();
+      cavePath(0, 0, 1);
+      c.clip();
+      if (raining) {
+        const fg = c.createLinearGradient(0, fallTop, 0, riverY);
+        fg.addColorStop(0, 'rgba(210,245,255,.30)');
+        fg.addColorStop(0.5, 'rgba(180,232,248,.55)');
+        fg.addColorStop(1, 'rgba(150,222,240,.70)');
+        c.beginPath();
+        c.moveTo(fallX - 3.5, fallTop);
+        c.lineTo(fallX + 3.5, fallTop);
+        c.lineTo(fallX + 7, riverY);
+        c.lineTo(fallX - 7, riverY);
+        c.closePath();
+        c.fillStyle = fg;
+        c.fill();
+        // 水花
+        for (let i = 0; i < 9; i++) {
+          const ph = (t * 1.4 + i * 0.37) % 1;
+          c.beginPath();
+          c.arc(fallX + (hash(i * 3.1) - 0.5) * 20, riverY - ph * 12,
+            1.2 + hash(i * 7) * 1.4, 0, U.TAU);
+          c.fillStyle = 'rgba(200,244,255,' + (0.5 * (1 - ph)) + ')';
+          c.fill();
+        }
+      }
+      c.restore();
+
+      /* ---------- 峰林 / 峰丛 ---------- */
+      const PCOL = ['#cfcabb', '#bdb6a4', '#a49c88'];
+      const order = PEAKS.slice().sort((a, b) => b.v - a.v);
+      for (const pk of order) {
+        const shrink = 1.0 - 0.55 * e;
+        if (pk.h < 0.80 && e > 0.55 + pk.u * 0.30) continue;
+        const base = topPt(U.clamp(pk.u, 0.05, 0.93), U.clamp(pk.v, 0.05, 0.93));
+        // 峰顶不能顶出画布
+        const room = base.y - (y0 - Dy) - 6;
+        const ph = Math.max(24, Math.min((Depth * 0.62) * pk.h * shrink, room));
+        const pw = W * pk.w * 1.02 * (1 - 0.14 * e);
+
+        // 落影
+        c.beginPath();
+        c.ellipse(base.x + pw * 0.55, base.y + pw * 0.10, pw * 0.95, pw * 0.30, 0, 0, U.TAU);
+        c.fillStyle = 'rgba(10,24,14,.22)';
+        c.fill();
+
+        // 峰体：塔形，底部外扩、腰部略束、头顶圆钝
+        const NS = 12;
+        const prof = (f) => {
+          // f: 0 左底 → 1 右底，返回 [x 偏移比, 高度比]
+          const ang = f * Math.PI;
+          const sn = Math.sin(ang);
+          // 高度：迅速升到接近顶，顶段才收圆 —— 石灰岩塔的样子
+          const hh2 = Math.pow(sn, 0.52);
+          // 宽度：底部略外扩，往上收成陡壁
+          const ox = Math.cos(ang) * (0.42 + 0.58 * Math.pow(sn, 0.42));
+          return [ox, hh2];
+        };
+        c.beginPath();
+        for (let i = 0; i <= NS; i++) {
+          const f = i / NS;
+          const [ox, oy] = prof(f);
+          const jag = (hash(i * 3.3 + pk.u * 40) - 0.5) * ph * 0.10;
+          const sx = base.x + ox * pw;
+          const sy = base.y - ph * oy + jag;
+          if (i === 0) c.moveTo(sx, sy); else c.lineTo(sx, sy);
+        }
+        c.closePath();
+        const pg = c.createLinearGradient(base.x - pw, 0, base.x + pw, 0);
+        pg.addColorStop(0, '#e2ddcf');
+        pg.addColorStop(0.30, PCOL[0]);
+        pg.addColorStop(0.62, PCOL[1]);
+        pg.addColorStop(1, '#8b8471');
+        c.fillStyle = pg;
+        c.fill();
+        c.strokeStyle = 'rgba(64,56,44,.55)';
         c.lineWidth = 1;
         c.stroke();
-      }
 
-      c.restore();   // 顶面底色 / 水塘已画完，石峰要长到顶面之外
-
-      // 天坑
-      if (sinkOpen > 0.02) {
-        c.fillStyle = 'rgba(26,20,14,.96)';
-        c.beginPath();
-        ell(c, sink.x, sink.y, sinkRX * sinkOpen, sinkRY * sinkOpen, 0, 0, Math.PI * 2);
-        c.fill();
-        c.strokeStyle = 'rgba(150,120,86,.75)';
-        c.lineWidth = 2;
-        c.stroke();
-        // 内壁阶梯
-        for (let k = 1; k <= 3; k++) {
-          const f = 1 - k * 0.22;
-          c.beginPath();
-          ell(c, sink.x, sink.y + k * 3, sinkRX * sinkOpen * f, sinkRY * sinkOpen * f, 0, 0, Math.PI * 2);
-          c.strokeStyle = 'rgba(120,96,68,.45)';
-          c.lineWidth = 1.2;
-          c.stroke();
-        }
-      }
-
-      // 石峰（由远及近）：溶蚀只做减法 —— 越往后越矮、越瘦、越破碎
-      const peakScale = 1.0 - 0.56 * e;
-      for (const pk of PEAKS) {
-        // 天坑范围内不长峰
-        const du = (pk.u - 0.60) / 0.13, dv = (pk.v - 0.52) / 0.13;
-        if (sinkOpen > 0.4 && du * du + dv * dv < 1) continue;
-        // 矮峰先被溶平
-        if (pk.h < 0.78 && e > 0.52 + pk.u * 0.34) continue;
-
-        const depth = 0.62 + 0.38 * (1 - pk.v);
-        const H = (Y1 - Y0) * 0.62 * pk.h * peakScale * depth;
-        if (H < 8) continue;
-        const bw = (X1 - X0) * pk.w * (0.75 + 0.55 * (1 - pk.v)) * (1 - 0.24 * e);
-        const q = top(pk.u, pk.v);
-        const bx = q.x, by = q.y;
-        const seed = pk.u * 131 + pk.v * 977;
-
-        // 影子（越溶越短）
-        c.fillStyle = 'rgba(28,38,24,.26)';
-        c.beginPath();
-        ell(c, bx + bw * 0.25, by + 2, bw * 1.15 * peakScale, bw * 0.40, 0, 0, Math.PI * 2);
-        c.fill();
-
-        // 峰体轮廓：底宽顶尖，侧壁带溶蚀坑洼
-        const STEPS = 9;
-        const L = [], R = [];
-        for (let k = 0; k <= STEPS; k++) {
-          const f = k / STEPS;                    // 0 底 → 1 顶
-          const taper = Math.max(0.50 - 0.12 * e, Math.pow(1 - f, 0.62));
-          const jagL = (hash(seed + k * 7.13) - 0.5) * 0.22 * e;
-          const jagR = (hash(seed + k * 11.7 + 40) - 0.5) * 0.22 * e;
-          const yy = by - H * f;
-          L.push({ x: bx - bw * Math.max(0.04, taper * (1 + jagL)), y: yy });
-          R.push({ x: bx + bw * Math.max(0.04, taper * (1 + jagR)) * (1 - 0.06 * e), y: yy });
-        }
-        const bodyPath = () => {
-          c.beginPath();
-          c.moveTo(L[0].x, by + 2);
-          for (let k = 1; k <= STEPS; k++) c.lineTo(L[k].x, L[k].y);
-          c.lineTo(R[STEPS].x, R[STEPS].y);
-          for (let k = STEPS; k >= 0; k--) c.lineTo(R[k].x, R[k].y);
-          c.closePath();
-        };
-
-        // 峰体：左亮右暗
-        bodyPath();
-        const gp = c.createLinearGradient(bx - bw, by - H, bx + bw, by);
-        gp.addColorStop(0, '#e2ddcd');
-        gp.addColorStop(0.42, '#c8c2b0');
-        gp.addColorStop(0.72, '#a8a291');
-        gp.addColorStop(1, '#7d7767');
-        c.fillStyle = gp;
-        c.fill();
-
-        // 层理 + 溶沟（裁在峰体内）
+        // 竖向岩纹
         c.save();
-        bodyPath();
+        c.beginPath();
+        c.moveTo(base.x - pw, base.y);
+        for (let i = 0; i <= NS; i++) {
+          const f = i / NS;
+          const sx = base.x - pw + pw * 2 * f;
+          const rise = Math.sin(f * Math.PI) * 0.9 + 0.1;
+          c.lineTo(sx, base.y - ph * rise);
+        }
+        c.lineTo(base.x + pw, base.y);
+        c.closePath();
         c.clip();
-        // 水平层理
-        c.strokeStyle = 'rgba(120,112,96,.28)';
-        c.lineWidth = 0.9;
-        for (let k = 1; k <= 4; k++) {
-          const yy = by - H * (k / 5) + (hash(seed + k * 3.3) - 0.5) * 3;
+        for (let i = 0; i < 4; i++) {
+          const gx = base.x - pw * 0.6 + pw * 1.2 * (i / 3);
           c.beginPath();
-          c.moveTo(bx - bw * 1.2, yy);
-          c.lineTo(bx + bw * 1.2, yy - 1.5);
-          c.stroke();
-        }
-        // 竖向溶沟：越溶越深
-        const grooves = 3 + Math.round(3 * e);
-        for (let k = 0; k < grooves; k++) {
-          const u = (k + 0.5) / grooves - 0.5;
-          const x0 = bx + u * bw * 1.7;
-          const yTop = by - H * (0.92 - Math.abs(u) * 0.5);
-          c.strokeStyle = `rgba(92,86,72,${0.10 + 0.22 * e})`;
-          c.lineWidth = 1.1 + 1.2 * e;
-          c.beginPath();
-          c.moveTo(x0, by - 2);
-          c.quadraticCurveTo(x0 + u * 6, (by + yTop) / 2, x0 + u * 10, yTop);
+          c.moveTo(gx, base.y - ph * 0.04);
+          c.lineTo(gx + (hash(i * 5 + pk.u * 30) - 0.5) * pw * 0.4, base.y - ph * 0.86);
+          c.strokeStyle = 'rgba(96,86,70,.28)';
+          c.lineWidth = 0.9;
           c.stroke();
         }
         c.restore();
 
-        // 轮廓
-        bodyPath();
-        c.strokeStyle = 'rgba(70,64,52,.35)';
-        c.lineWidth = 0.8;
-        c.stroke();
-
-        // 峰顶：越溶越小、越秃
-        const capR = 0.34 * (1 - 0.35 * e);
-        c.beginPath();
-        ell(c, bx - bw * 0.02, by - H * 0.99, bw * capR, bw * capR * 0.52, 0, 0, Math.PI * 2);
-        c.fillStyle = `rgba(${96 + Math.round(26 * hash(seed))},${146 + Math.round(26 * hash(seed + 5))},78,${0.92 - 0.35 * e})`;
-        c.fill();
-        // 山腰灌丛（越溶越少）
-        const shrubs = e < 0.7 ? 2 : 1;
-        for (let k = 0; k < shrubs; k++) {
-          const f = 0.42 + k * 0.26;
+        // 顶部植被：贴着峰顶的一小簇
+        const topY = base.y - ph * 0.97;
+        for (let i = 0; i < 3; i++) {
+          const bx2 = base.x + (hash(i * 2.7 + pk.v * 50) - 0.5) * pw * 0.85;
+          const by2 = topY + hash(i * 4.1) * ph * 0.05;
+          const br = pw * (0.15 + hash(i * 6.3) * 0.10);
           c.beginPath();
-          ell(c, bx - bw * (0.26 - k * 0.26), by - H * f, bw * 0.18, bw * 0.10, 0, 0, Math.PI * 2);
-          c.fillStyle = `rgba(80,120,60,${0.7 - 0.3 * e})`;
+          c.arc(bx2, by2, br, 0, U.TAU);
+          c.fillStyle = i % 2 ? 'rgba(64,102,50,.95)' : 'rgba(86,130,62,.95)';
           c.fill();
         }
       }
 
-      /* ---- 天坑瀑布：顺剖面灌进溶洞 ---- */
-      if (sinkOpen > 0.25 && caveOpen > 0.2) {
-        const wfX = sink.x;
-        const wfTop = sink.y + sinkRY * 0.6;
-        const wfBot = cavTop(wfX) + 6;
-        if (wfBot > wfTop) {
-          const gg = c.createLinearGradient(0, wfTop, 0, wfBot);
-          gg.addColorStop(0, 'rgba(200,240,255,.85)');
-          gg.addColorStop(1, 'rgba(140,210,235,.35)');
-          c.strokeStyle = gg;
-          c.lineWidth = Math.max(4, (X1 - X0) * 0.010);
-          c.lineCap = 'round';
-          c.beginPath();
-          c.moveTo(wfX, wfTop);
-          c.lineTo(wfX - 2, wfBot);
-          c.stroke();
-          // 水花
-          for (let k = 0; k < 5; k++) {
-            const ph = ((t * 0.5) + k / 5) % 1;
-            c.fillStyle = 'rgba(215,245,255,.55)';
-            c.beginPath();
-            c.arc(wfX - 2 + Math.sin(ph * 9) * 4, wfTop + (wfBot - wfTop) * ph, 2.2, 0, Math.PI * 2);
-            c.fill();
-          }
-        }
-      }
 
-      /* ---- 降雨 ---- */
-      if (raining) {
-        if (rainDrops.length === 0) {
-          for (let k = 0; k < 56; k++) {
-            rainDrops.push({ x: Math.random() * w, y: Math.random() * h * 0.65, v: 2.4 + Math.random() * 3, l: 9 + Math.random() * 11 });
-          }
-        }
-        c.save();
-        c.strokeStyle = 'rgba(150,205,255,.28)';
-        c.lineWidth = 1.1;
-        for (const d of rainDrops) {
-          d.y += d.v;
-          if (d.y > Y0 + 20) { d.y = -24; d.x = Math.random() * w; }
-          c.beginPath();
-          c.moveTo(d.x, d.y); c.lineTo(d.x - 1.6, d.y + d.l);
-          c.stroke();
-        }
-        c.restore();
-      }
+      /* ---------- 地表细节：小路 / 水塘 ---------- */
+      // 水塘
+      const pondP = topPt(0.30, 0.22);
+      c.beginPath();
+      c.ellipse(pondP.x, pondP.y, W * 0.055, W * 0.026, 0, 0, U.TAU);
+      c.fillStyle = '#2f7f8c';
+      c.fill();
+      c.beginPath();
+      c.ellipse(pondP.x - W * 0.008, pondP.y - W * 0.004, W * 0.028, W * 0.012, 0, 0, U.TAU);
+      c.fillStyle = 'rgba(140,226,232,.40)';
+      c.fill();
 
-      /* ---- 标注 ---- */
+      /* ---------- 标签 ---------- */
       if (showLabels) {
-        const pill = (x, y, text, color, size) => {
-          const fs = size || 9.5;
-          const tw = text.length * fs + 13;
+        const pill = (x, y, txt, col, lx, ly) => {
           c.save();
-          U.roundRect(c, x - tw / 2, y - 9, tw, 18, 9);
-          c.fillStyle = 'rgba(8,14,10,.72)';
+          c.font = '600 10px "PingFang SC","Microsoft YaHei",sans-serif';
+          const tw = c.measureText(txt).width + 14;
+          c.beginPath();
+          c.moveTo(x + lx, y + ly);
+          c.lineTo(x + lx * 0.55, y + ly * 0.8);
+          c.strokeStyle = 'rgba(190,214,240,.40)';
+          c.lineWidth = 0.9;
+          c.stroke();
+          U.roundRect(c, x + lx - tw / 2, y + ly - 8, tw, 17, 5);
+          c.fillStyle = 'rgba(6,14,24,.80)';
           c.fill();
-          c.strokeStyle = U.rgba(color, 0.5);
-          c.lineWidth = 1;
+          c.strokeStyle = U.rgba(col, 0.42);
+          c.lineWidth = 0.9;
           c.stroke();
           c.restore();
-          U.text(c, text, x, y + 0.5, { size: fs, align: 'center', weight: 600, color: U.rgba(color, 0.96) });
+          U.text(c, txt, x + lx, y + ly + 0.5, { size: 10, align: 'center', weight: 600, color: col });
         };
-        const st = stageOf(p);
 
-        // 峰林
-        const pk1 = top(0.22, 0.70);
-        pill(pk1.x, pk1.y - (Y1 - Y0) * 0.40, narrow ? '峰林' : '峰林 · 峰丛', '#e6f0dc');
-        // 洼地
-        const wd = top(0.30, 0.28);
-        pill(wd.x + 30, wd.y - 34, '溶蚀洼地', '#bfe0ff');
-        // 天坑
-        if (sinkOpen > 0.3) pill(sink.x, sink.y - sinkRY - 16, '天坑', '#ffd9a6');
-        // 地下
-        if (caveOpen > 0.2) {
-          pill(midX - caveW * 0.24, ceilY + 34, '石钟乳', '#eef3f8');
-          pill(midX + caveW * 0.22, floorY + 8, '石笋 · 石柱', '#e2e8f0');
-          pill(midX + caveW * 0.20, cavBot(midX + caveW * 0.20) - 22, '地下河', '#7ff0f0');
-        }
-        pill(midX, Y1 - 16, '地下 · ' + st.und, '#7fd0ff', 10);
-        pill((X0 + X1) / 2, Y0 - DY - 18, '地上 · ' + st.sur, '#a8e08a', 10);
+        const pk1 = topPt(0.20, 0.72);
+        pill(pk1.x, pk1.y, narrow ? '峰林' : '峰林 · 峰丛', '#dfe9d2', 16, -18);
+        const sinkLbl = topPt(sinkU, sinkV);
+        pill(sinkLbl.x, sinkLbl.y, '天坑', '#ffd9a8', -46, -18);
+        pill(caveCX - caveRX * 0.5, caveCY - caveRY * 0.55, '石钟乳', '#e8dcc4', -42, -22);
+        pill(caveCX + caveRX * 0.30, caveCY + caveRY * 0.18, '石笋', '#d9cbb0', 44, 18);
+        pill(caveCX + caveRX * 0.02, riverY + riverH * 0.5, '地下河', '#8fe7ef', 18, 26);
       }
-
-      /* ---- 溶蚀量标尺 ---- */
-      const bx = 18, by = 42, bh = Math.min(180, h * 0.40);
-      c.save();
-      U.roundRect(c, bx, by, 8, bh, 4);
-      c.fillStyle = 'rgba(255,255,255,.08)';
-      c.fill();
-      U.roundRect(c, bx, by + bh * (1 - e), 8, bh * e, 4);
-      c.fillStyle = 'rgba(255,150,90,.85)';
-      c.fill();
-      c.restore();
-      U.text(c, '溶蚀量', bx + 17, by + 8, { size: 9, color: 'rgba(255,180,130,.9)' });
-      U.text(c, Math.round(e * 100) + '%', bx + 17, by + 23, { size: 10.5, weight: 700, color: '#ffd9c2' });
-      U.text(c, '只增不减', bx + 17, by + bh - 2, { size: 8.2, color: 'rgba(150,172,210,.55)' });
     };
 
     /* ---------------- 交互 ---------------- */
