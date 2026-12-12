@@ -8209,27 +8209,34 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
           c.restore();
         }
 
-        // 标签：23 条也全显示，靠「占位框」躲重叠
+        // 标签：沿法线抬离线条 + 半透明底片，不和箭头糊在一起
         if (showLabels && wx === 0) {
-          const mid = pts[Math.floor(pts.length / 2)];
-          // 贴着画面边缘的（比如绕极流）把标签往内收，别被切掉半截
-          const lx2 = U.clamp(mid.x, 74, w - 74);
-          const bw2 = cur.name.length * (isSel ? 11 : 9.4) + 8;
-          const box = { x0: lx2 - bw2 / 2, x1: lx2 + bw2 / 2, y0: mid.y - 20, y1: mid.y + 4 };
+          const k = Math.floor(pts.length / 2);
+          const mid = pts[k];
+          const pa = pts[Math.max(0, k - 1)];
+          const pb = pts[Math.min(pts.length - 1, k + 1)];
+          let nx = -(pb.y - pa.y), ny = (pb.x - pa.x);
+          const LL = Math.hypot(nx, ny) || 1;
+          nx /= LL; ny /= LL;
+          if (ny > 0) { nx = -nx; ny = -ny; }        // 统一往上方偏
+          const OFF = 16;
+          const lx2 = U.clamp(mid.x + nx * OFF, 84, w - 84);
+          const ly2 = mid.y + ny * OFF;
+          const fs = isSel ? 10.5 : 9;
+          const twd = cur.name.length * fs + 12;
+          const box = { x0: lx2 - twd / 2, x1: lx2 + twd / 2, y0: ly2 - 9.5, y1: ly2 + 9.5 };
           const clash = labelBoxes.some((q) =>
             box.x0 < q.x1 && box.x1 > q.x0 && box.y0 < q.y1 && box.y1 > q.y0);
           if (!clash || isSel || isHov) {
             labelBoxes.push(box);
-            const alpha = isSel ? 1 : isHov ? 0.95 : 0.86;
-            const fs = isSel ? 10.5 : 9;
-            // 先描一层深色，亮底图上才读得清
-            U.text(c, cur.name, lx2, mid.y - 8.4, {
-              size: fs, align: 'center', weight: 700,
-              color: 'rgba(4,10,20,.72)'
-            });
-            U.text(c, cur.name, lx2, mid.y - 9, {
+            c.save();
+            U.roundRect(c, box.x0, box.y0, twd, 19, 5);
+            c.fillStyle = isSel ? 'rgba(8,20,38,.82)' : 'rgba(6,13,26,.58)';
+            c.fill();
+            c.restore();
+            U.text(c, cur.name, lx2, ly2 + 0.5, {
               size: fs, align: 'center', weight: isSel ? 700 : 600,
-              color: U.rgba(base, alpha)
+              color: U.rgba(base, isSel ? 1 : isHov ? 1 : 0.95)
             });
           }
         }
