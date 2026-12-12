@@ -90,7 +90,7 @@
     let selected = -1;
     let hover = -1;
     let particles = [];
-    let pan = 0;
+    let panFrac = -0.5;   // 视角中心：-0.5 = 以 180° 经线为中心，太平洋完整居中
     let dragging = false;
     let lastT = 0;
 
@@ -122,13 +122,14 @@
       const mapW = w * 1.0;
       const mapH = h * 0.86;
       const oy = h * 0.07;
-      const ox = pan;
+      // 视角偏移按比例存：-0.5 表示把 0° 经线推到左边缘，180° 落在正中，太平洋整片看得全
+      const ox = panFrac * mapW;
 
       /* ---- 真实卫星底图（暗化冷调，作为洋流底衬） ---- */
       if (earthImg) {
         c.save();
         c.beginPath();
-        c.rect(ox, oy, mapW, mapH);
+        c.rect(0, oy, w, mapH);
         c.clip();
         c.filter = 'brightness(0.92) saturate(0.95) contrast(1.02)';
         for (const dx of [-mapW, 0, mapW]) {
@@ -137,7 +138,7 @@
         c.filter = 'none';
         c.globalCompositeOperation = 'multiply';
         c.fillStyle = 'rgba(34,104,158,.26)';
-        c.fillRect(ox, oy, mapW, mapH);
+        c.fillRect(0, oy, w, mapH);
         c.globalCompositeOperation = 'source-over';
         const fade = c.createLinearGradient(0, oy, 0, oy + mapH);
         // 只压两极（冰盖太亮会抢眼睛），中低纬保持明亮
@@ -150,9 +151,14 @@
         fade.addColorStop(0.93, 'rgba(7,12,24,.80)');
         fade.addColorStop(1, 'rgba(7,12,24,.94)');
         c.fillStyle = fade;
-        c.fillRect(ox, oy, mapW, mapH);
+        c.fillRect(0, oy, w, mapH);
         c.restore();
       }
+
+      // 平移到太平洋为中心后，内容层要跟着地图一起循环，否则右半幅是空的
+      for (const wx of [-mapW, 0, mapW]) {
+      c.save();
+      c.translate(wx, 0);
 
       // 经纬网
       c.save();
@@ -294,6 +300,9 @@
       U.text(c, '洋流规律：中低纬大洋环流呈「北顺南逆」，中高纬呈「逆时针」', 16, 37, {
         size: 9.4, color: 'rgba(150,172,210,.7)'
       });
+
+      c.restore();
+      }
     };
 
     /* ---- 命中检测 ---- */
@@ -304,7 +313,7 @@
       for (let ci = 0; ci < CURRENTS.length; ci++) {
         const cur = CURRENTS[ci];
         const pts = cur.path.map(([lon, lat]) => {
-          const p = P(lon, lat, mapW, mapH, pan);
+          const p = P(lon, lat, mapW, mapH, panFrac * mapW);
           return { x: p.x, y: oy + p.y };
         });
         for (let i = 0; i < pts.length - 1; i++) {
@@ -340,7 +349,7 @@
             dragging = true;
           }
         } else if (type === 'drag' && dragging) {
-          pan = U.clamp(pan + dx, -stage.width * 0.25, stage.width * 0.25);
+          panFrac = U.clamp(panFrac + dx / Math.max(1, stage.width), -1, 1);
         } else if (type === 'up') {
           dragging = false;
         } else if (type === 'leave') {
