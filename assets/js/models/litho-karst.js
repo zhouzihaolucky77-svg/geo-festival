@@ -576,7 +576,7 @@
         // 峰顶不能顶出画布
         const room = base.y - (y0 - Dy) - 6;
         const ph = Math.max(24, Math.min((Depth * 0.62) * pk.h * shrink, room));
-        const pw = W * pk.w * 1.02 * (1 - 0.14 * e);
+        const pw = W * pk.w * 1.16 * (1 - 0.14 * e);
 
         // 落影
         c.beginPath();
@@ -641,12 +641,50 @@
         }
         c.restore();
 
+        // 垂挂植被：贴着石壁长的一丛丛灌丛 —— 喀斯特石山就是这个样子
+        c.save();
+        c.beginPath();
+        for (let i = 0; i <= NS; i++) {
+          const f = i / NS;
+          const [ox, oy] = prof(f);
+          const sx = base.x + ox * pw;
+          const sy = base.y - ph * oy;
+          if (i === 0) c.moveTo(sx, sy); else c.lineTo(sx, sy);
+        }
+        c.closePath();
+        c.clip();
+        const vegN = 10 + Math.floor(hash(pk.u * 77.3 + pk.v * 31.1) * 7);
+        for (let i = 0; i < vegN; i++) {
+          // 灌丛偏爱峰体两侧的凹处：把均匀分布掰成两簇
+          const raw = hash(i * 3.13 + pk.v * 40);
+          const side = hash(i * 9.7 + pk.u * 21) > 0.5 ? 1 : -1;
+          const f = 0.5 + side * (0.10 + raw * 0.40);
+          const [ox, oy] = prof(U.clamp(f, 0.02, 0.98));
+          const lx = base.x + ox * pw * 0.93;
+          const ly = base.y - ph * oy + ph * (0.00 + hash(i * 5.71) * 0.09);
+          const rr = pw * (0.075 + hash(i * 7.37) * 0.075);
+          const gv = c.createLinearGradient(lx - rr, ly - rr, lx + rr, ly + rr);
+          gv.addColorStop(0, 'rgba(112,164,78,.96)');
+          gv.addColorStop(0.55, 'rgba(74,124,54,.95)');
+          gv.addColorStop(1, 'rgba(38,74,32,.94)');
+          c.beginPath();
+          c.ellipse(lx, ly, rr, rr * (1.7 + hash(i * 4.4) * 2.2), 0, 0, U.TAU);
+          c.fillStyle = gv;
+          c.fill();
+          // 叶簇高光
+          c.beginPath();
+          c.ellipse(lx - rr * 0.25, ly - rr * 1.05, rr * 0.45, rr * 0.85, 0, 0, U.TAU);
+          c.fillStyle = 'rgba(158,206,108,.42)';
+          c.fill();
+        }
+        c.restore();
+
         // 顶部植被：贴着峰顶的一小簇
         const topY = base.y - ph * 0.97;
         for (let i = 0; i < 3; i++) {
           const bx2 = base.x + (hash(i * 2.7 + pk.v * 50) - 0.5) * pw * 0.85;
           const by2 = topY + hash(i * 4.1) * ph * 0.05;
-          const br = pw * (0.15 + hash(i * 6.3) * 0.10);
+          const br = pw * (0.085 + hash(i * 6.3) * 0.06);
           c.beginPath();
           c.arc(bx2, by2, br, 0, U.TAU);
           c.fillStyle = i % 2 ? 'rgba(64,102,50,.95)' : 'rgba(86,130,62,.95)';
