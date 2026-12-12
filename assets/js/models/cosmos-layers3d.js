@@ -57,15 +57,31 @@
     [5500, 11.13, 3.56], [6000, 11.26, 3.62], [6371, 11.30, 3.67]
   ];
 
+  /* 教材示意图（人教版必修一「地震波传播速度与地球内部圈层」）的简化折线：
+     · 只保留两个不连续面的突变，段内直线连接
+     · 横波在外核消失后「不再回来」——教材不画内核里 S 波重新出现的那一段
+     真实数据看 PREM，一键可切。 */
+  const TEXTBOOK = [
+    [0, 8.50, 4.60],
+    [33, 8.90, 4.80],
+    [2900, 13.60, 7.40],
+    [2900, 9.20, 0.00],
+    [5150, 10.30, 0.00],
+    [6371, 11.20, 0.00]
+  ];
+
+  let textbookMode = false;      // false = 真实数据 PREM；true = 教材示意图
+
   const veloAt = (d, i) => {
-    if (d <= 0) return VELO[0][i];
-    if (d >= R_EARTH) return VELO[VELO.length - 1][i];
+    const T = textbookMode ? TEXTBOOK : VELO;
+    if (d <= 0) return T[0][i];
+    if (d >= R_EARTH) return T[T.length - 1][i];
     let k = 0;
-    for (let m = 1; m < VELO.length; m++) if (VELO[m][0] <= d) k = m;
+    for (let m = 1; m < T.length; m++) if (T[m][0] <= d) k = m;
     let n = k + 1;
-    while (n < VELO.length && VELO[n][0] === VELO[k][0]) n++;   // 跳过同一深度的另一半
-    if (n >= VELO.length) return VELO[k][i];
-    const a = VELO[k], b = VELO[n];
+    while (n < T.length && T[n][0] === T[k][0]) n++;   // 跳过同一深度的另一半
+    if (n >= T.length) return T[k][i];
+    const a = T[k], b = T[n];
     const t = (d - a[0]) / (b[0] - a[0]);
     return a[i] + (b[i] - a[i]) * t;
   };
@@ -74,12 +90,18 @@
 
   /* 剖面采样：每 10 km 一点，三个不连续面两侧各补一点，
      让跳变画成近乎垂直的台阶，而不是一段斜线 */
-  const CURVE_D = (() => {
+  let CURVE_D = (() => {
     const a = [];
     for (let d = 0; d <= R_EARTH; d += 10) a.push(d);
     for (const b of [33, 2900, 5150]) a.push(b - 0.5, b + 0.5);
     return a.sort((x, y) => x - y);
   })();
+  const rebuildCurve = () => {
+    const a = [];
+    for (let d = 0; d <= R_EARTH; d += 10) a.push(d);
+    for (const b of [33, 2900, 5150]) a.push(b - 0.5, b + 0.5);
+    CURVE_D = a.sort((x, y) => x - y);
+  };
   const tempAt = (d) => {
     if (d < 33) return 20 + (d / 33) * 880;
     if (d < 2900) return 900 + ((d - 33) / (2900 - 33)) * 3100;
@@ -439,7 +461,7 @@
       U.text(c, '速度 km/s', plotX + plotW / 2, plotY + plotH + 20, {
         size: 7.4, align: 'center', color: 'rgba(140,168,210,.6)'
       });
-      U.text(c, '数据：PREM', plotX + plotW, plotY + plotH + 20, {
+      U.text(c, textbookMode ? '教材示意图（简化折线）' : '数据：PREM（真实观测模型）', plotX + plotW, plotY + plotH + 20, {
         size: 7, align: 'right', color: 'rgba(140,168,210,.5)'
       });
 
@@ -580,7 +602,11 @@
       label: '显示速度剖面', value: true, accent,
       onChange: (v) => { showChart = v; }
     });
-    ctrls.append(layerSeg.el, sDepth.el, sCut.el, tgWave.el, tgSpin.el, tgChart.el);
+    const tgTextbook = U.toggle({
+      label: '教材示意曲线', value: false, accent,
+      onChange: (v) => { textbookMode = v; rebuildCurve(); }
+    });
+    ctrls.append(layerSeg.el, sDepth.el, sCut.el, tgWave.el, tgSpin.el, tgChart.el, tgTextbook.el);
     shell.append(ctrls);
 
     const ro = U.readouts([
