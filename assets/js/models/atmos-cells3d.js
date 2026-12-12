@@ -278,6 +278,7 @@
     let dragging = false;
     let moved = 0;
     let sTiltRef = null;
+    let sYawRef = null;
     let tagRect = null;
     let inertiaY = 0, inertiaP = 0;
     const stage = U.stage(box, draw, {
@@ -299,6 +300,11 @@
           if (tgSpin && tgSpin.set) tgSpin.set(false);
           // 同步滑块，防止之后拖动滑块把视角「拉回去」
           if (sTiltRef && sTiltRef.set) sTiltRef.set(Math.round(U.deg(cam.pitch)));
+          if (sYawRef && sYawRef.set) {
+            let yv = U.deg(cam.yaw);
+            yv = ((yv + 180) % 360 + 360) % 360 - 180;
+            sYawRef.set(Math.round(yv));
+          }
         } else if (type === 'up') {
           // 轻点（几乎没移动）才算选择，拖动一律只旋转
           if (moved < 7) {
@@ -367,6 +373,17 @@
       onInput: (v) => { cam.pitch = U.rad(v); }
     });
     sTiltRef = sTilt;
+    // 转动地球：拖动之外的备用入口（有些设备横向手势会被系统抢走）
+    const sYaw = U.slider({
+      label: '转动地球', min: -180, max: 180, step: 1, value: 52,
+      format: (v) => (v >= 0 ? '东经 ' : '西经 ') + Math.abs(v) + '°', accent,
+      onInput: (v) => {
+        cam.yaw = U.rad(v);
+        autoSpin = false;
+        if (tgSpin && tgSpin.set) tgSpin.set(false);
+      }
+    });
+    sYawRef = sYaw;
     const sCloud = U.slider({
       label: '云层移动速度', min: 0, max: 3, step: 0.1, value: 1,
       format: (v) => v.toFixed(1) + ' ×', accent,
@@ -379,6 +396,7 @@
       autoSpin = true; tgSpin.set(true);
       if (sTiltRef && sTiltRef.set) sTiltRef.set(15);
       sTilt.set(15);
+      if (sYawRef && sYawRef.set) sYawRef.set(52);
     });
     const rowReset = U.el('div', 'ctrl');
     rowReset.append(U.el('div', 'ctrl-label', '<span>视角</span>'));
@@ -386,7 +404,7 @@
     rowBtn.append(resetBtn);
     rowReset.append(rowBtn);
 
-    ctrls.append(tgRot.el, tgSpin.el, tgWind.el, tgCloud.el, sCloud.el, cellSeg.el, rowReset, sTilt.el);
+    ctrls.append(tgRot.el, tgSpin.el, tgWind.el, tgCloud.el, sCloud.el, cellSeg.el, sYaw.el, sTilt.el, rowReset);
     shell.append(ctrls);
 
     shell.append(U.legend([
