@@ -6,6 +6,11 @@
    ========================================================= */
 (function (G) {
   'use strict';
+  // 安全的椭圆：半径为负会让 Canvas 抛异常并中断整帧绘制
+  const ell = (c, x, y, rx, ry, rot, a0, a1) => {
+    if (!(rx > 0.05) || !(ry > 0.05)) return;
+    c.ellipse(x, y, rx, ry, rot, a0, a1);
+  };
   const U = G.util;
 
   const STAGES = [
@@ -314,7 +319,7 @@
         const q = top(u, v);
         c.fillStyle = k % 3 ? 'rgba(110,150,80,.28)' : 'rgba(86,120,62,.30)';
         c.beginPath();
-        c.ellipse(q.x, q.y, DX * 0.10, DY * 0.16, 0, 0, Math.PI * 2);
+        ell(c, q.x, q.y, DX * 0.10, DY * 0.16, 0, 0, Math.PI * 2);
         c.fill();
       }
 
@@ -324,7 +329,7 @@
         const q = top(u, v);
         c.fillStyle = 'rgba(70,180,190,.85)';
         c.beginPath();
-        c.ellipse(q.x, q.y, (X1 - X0) * rw, (X1 - X0) * rw * 0.42, 0, 0, Math.PI * 2);
+        ell(c, q.x, q.y, (X1 - X0) * rw, (X1 - X0) * rw * 0.42, 0, 0, Math.PI * 2);
         c.fill();
         c.strokeStyle = 'rgba(160,240,240,.5)';
         c.lineWidth = 1;
@@ -337,7 +342,7 @@
       if (sinkOpen > 0.02) {
         c.fillStyle = 'rgba(26,20,14,.96)';
         c.beginPath();
-        c.ellipse(sink.x, sink.y, sinkRX * sinkOpen, sinkRY * sinkOpen, 0, 0, Math.PI * 2);
+        ell(c, sink.x, sink.y, sinkRX * sinkOpen, sinkRY * sinkOpen, 0, 0, Math.PI * 2);
         c.fill();
         c.strokeStyle = 'rgba(150,120,86,.75)';
         c.lineWidth = 2;
@@ -346,7 +351,7 @@
         for (let k = 1; k <= 3; k++) {
           const f = 1 - k * 0.22;
           c.beginPath();
-          c.ellipse(sink.x, sink.y + k * 3, sinkRX * sinkOpen * f, sinkRY * sinkOpen * f, 0, 0, Math.PI * 2);
+          ell(c, sink.x, sink.y + k * 3, sinkRX * sinkOpen * f, sinkRY * sinkOpen * f, 0, 0, Math.PI * 2);
           c.strokeStyle = 'rgba(120,96,68,.45)';
           c.lineWidth = 1.2;
           c.stroke();
@@ -373,7 +378,7 @@
         // 影子（越溶越短）
         c.fillStyle = 'rgba(28,38,24,.26)';
         c.beginPath();
-        c.ellipse(bx + bw * 0.25, by + 2, bw * 1.15 * peakScale, bw * 0.40, 0, 0, Math.PI * 2);
+        ell(c, bx + bw * 0.25, by + 2, bw * 1.15 * peakScale, bw * 0.40, 0, 0, Math.PI * 2);
         c.fill();
 
         // 峰体轮廓：底宽顶尖，侧壁带溶蚀坑洼
@@ -445,7 +450,7 @@
         // 峰顶：越溶越小、越秃
         const capR = 0.34 * (1 - 0.35 * e);
         c.beginPath();
-        c.ellipse(bx - bw * 0.02, by - H * 0.99, bw * capR, bw * capR * 0.52, 0, 0, Math.PI * 2);
+        ell(c, bx - bw * 0.02, by - H * 0.99, bw * capR, bw * capR * 0.52, 0, 0, Math.PI * 2);
         c.fillStyle = `rgba(${96 + Math.round(26 * hash(seed))},${146 + Math.round(26 * hash(seed + 5))},78,${0.92 - 0.35 * e})`;
         c.fill();
         // 山腰灌丛（越溶越少）
@@ -453,7 +458,7 @@
         for (let k = 0; k < shrubs; k++) {
           const f = 0.42 + k * 0.26;
           c.beginPath();
-          c.ellipse(bx - bw * (0.26 - k * 0.26), by - H * f, bw * 0.18, bw * 0.10, 0, 0, Math.PI * 2);
+          ell(c, bx - bw * (0.26 - k * 0.26), by - H * f, bw * 0.18, bw * 0.10, 0, 0, Math.PI * 2);
           c.fillStyle = `rgba(80,120,60,${0.7 - 0.3 * e})`;
           c.fill();
         }
