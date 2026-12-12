@@ -170,47 +170,100 @@
         const topLat = Math.abs(cell.lat0) < Math.abs(cell.lat1) ? cell.lat1 : cell.lat0;
         const lon = spin + 18;
 
-        // 上升柱（赤道侧）
-        const pUp = E.latLonToPoint(baseLat, lon, R * 1.004);
-        if (isFront(pUp, 0.1)) {
-          const nrm = T.norm(pUp);
-          overlay.push(...T.arrow3d({
-            from: pUp,
-            to: T.add(pUp, T.mul(nrm, R * 0.30)),
-            r: R * 0.012, headLen: R * 0.09, headR: R * 0.032,
-            color: cell.color, light: LIGHT, seg: 10
-          }));
+        // 闭合环流圈：上升 → 高空回流 → 下沉 → 近地面回流，绕成一整圈
+        const ring = [];
+        const NSEG = 56;
+        const HI = 0.30;            // 高空高度（R 的倍数）
+        const LO = 0.014;           // 近地面高度
+        for (let i = 0; i <= NSEG; i++) {
+          const u = i / NSEG;
+          let la, hh;
+          if (u < 0.25) {                 // ① 赤道侧上升
+            la = baseLat; hh = HI * (u / 0.25);
+          } else if (u < 0.5) {           // ② 高空回流
+            const f = (u - 0.25) / 0.25;
+            la = baseLat + (topLat - baseLat) * f; hh = HI;
+          } else if (u < 0.75) {          // ③ 高纬侧下沉
+            const f = (u - 0.5) / 0.25;
+            la = topLat; hh = HI * (1 - f);
+          } else {                         // ④ 近地面回流
+            const f = (u - 0.75) / 0.25;
+            la = topLat + (baseLat - topLat) * f; hh = LO;
+          }
+          ring.push(E.latLonToPoint(la, lon, R * 1.004 + R * hh));
         }
-        // 下沉柱（高纬侧）
-        const pDown = E.latLonToPoint(topLat, lon, R * 1.004);
-        if (isFront(pDown, 0.1)) {
-          const nrm = T.norm(pDown);
-          overlay.push(...T.arrow3d({
-            from: T.add(pDown, T.mul(nrm, R * 0.30)),
-            to: pDown,
-            r: R * 0.012, headLen: R * 0.09, headR: R * 0.032,
-            color: cell.color, light: LIGHT, seg: 10
-          }));
+
+        // 投影成屏幕折线（断开背面的部分）
+        const screenRuns = [];
+        let run = [];
+        for (let i = 0; i < ring.length; i++) {
+          const vis = isFront(ring[i], 0.02);
+          if (vis) {
+            const q = T.project(cm, ring[i], w, h);
+            if (q.on) run.push(q);
+          } else if (run.length) { screenRuns.push(run); run = []; }
         }
-        // 高空回流（从上升侧吹向下沉侧）
-        const hiA = T.add(E.latLonToPoint(baseLat, lon, R * 1.004), T.mul(T.norm(pUp), R * 0.26));
-        const hiB = T.add(E.latLonToPoint(topLat, lon, R * 1.004), T.mul(T.norm(pDown), R * 0.26));
-        if (isFront(hiA, 0.05) && isFront(hiB, 0.05)) {
-          overlay.push(...T.arrow3d({
-            from: hiA, to: hiB,
-            r: R * 0.009, headLen: R * 0.07, headR: R * 0.024,
-            color: U.mix(cell.color, '#ffffff', 0.25), light: LIGHT, seg: 8
-          }));
+        if (run.length) screenRuns.push(run);
+
+        c.save();
+        c.lineJoin = 'round';
+        c.strokeStyle = U.rgba(cell.color, 0.85);
+        c.lineWidth = 2.7;
+        c.shadowColor = U.rgba(cell.color, 0.5);
+        c.shadowBlur = 10;
+        for (const rr of screenRuns) {
+          if (rr.length < 2) continue;
+          c.beginPath();
+          c.moveTo(rr[0].x, rr[0].y);
+          for (let i = 1; i < rr.length; i++) c.lineTo(rr[i].x, rr[i].y);
+          c.stroke();
         }
-        // 近地面回流
-        const loA = E.latLonToPoint(baseLat + (cell.lat1 > cell.lat0 ? 6 : -6), lon, R * 1.012);
-        const loB = E.latLonToPoint(topLat - (cell.lat1 > cell.lat0 ? 6 : -6), lon, R * 1.012);
-        if (isFront(loA, 0.05) && isFront(loB, 0.05)) {
-          overlay.push(...T.arrow3d({
-            from: loB, to: loA,
-            r: R * 0.008, headLen: R * 0.06, headR: R * 0.021,
-            color: U.mix(cell.color, '#ffffff', 0.4), light: LIGHT, seg: 8
-          }));
+        c.restore();
+
+        // 沿回路每四分之一处点一个箭头，方向就是环流方向
+        const marks = [0.10, 0.36, 0.60, 0.86];
+        for (const u of marks) {
+          const idx = Math.round(u * NSEG);
+          const a = ring[Math.max(0, idx - 1)];
+          const b = ring[Math.min(ring.length - 1, idx + 1)];
+          if (!isFront(a, 0.05) || !isFront(b, 0.05)) continue;
+          const qa = T.project(cm, a, w, h);
+          const qb = T.project(cm, b, w, h);
+          if (!qa.on || !qb.on) continue;
+          const ang = Math.atan2(qb.y - qa.y, qb.x - qa.x);
+          c.save();
+          c.translate(qb.x, qb.y);
+          c.rotate(ang);
+          c.beginPath();
+          c.moveTo(7, 0); c.lineTo(-4.5, 4.2); c.lineTo(-4.5, -4.2);
+          c.closePath();
+          c.fillStyle = U.rgba(U.mix(cell.color, '#ffffff', 0.35), 0.95);
+          c.fill();
+          c.restore();
+        }
+
+        // 气压标注：赤道侧低压、高纬侧高压
+        // 按纬度判定气压：赤道低压、副热带高压、副极地低压、极地高压
+        const pressAt = (lat) => {
+          const a = Math.abs(lat);
+          if (a < 8) return '低压';
+          if (Math.abs(a - 30) < 8) return '高压';
+          if (Math.abs(a - 60) < 8) return '低压';
+          return '高压';
+        };
+        const tagLL = [
+          { lat: baseLat, txt: pressAt(baseLat) },
+          { lat: topLat, txt: pressAt(topLat) }
+        ];
+        for (const tg of tagLL) {
+          const pp = E.latLonToPoint(tg.lat, lon, R * 1.30);
+          if (!isFront(pp, 0.02)) continue;
+          const qq = T.project(cm, pp, w, h);
+          if (!qq.on) continue;
+          U.text(c, tg.txt, qq.x, qq.y, {
+            size: 10, align: 'center', weight: 700,
+            color: tg.txt === '低压' ? '#ff8b8b' : '#7fb4ff'
+          });
         }
       }
 
