@@ -6556,7 +6556,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     {
       id: 'crust', name: '地壳', en: 'Crust', r: 1.0, rIn: 0.9647, d0: 0, d1: 33,
       color: '#6f9c5c', depth: '0 – 33 km', state: '固态（岩石）', comp: '氧、硅、铝',
-      note: '厚度不均：大陆约 33 km，海洋仅 6 km。是岩石圈的一部分。'
+      note: '厚度不均：大陆约 33 km，海洋仅 6 km。是岩石圈的一部分。图上为便于观察，地壳厚度已放大显示。'
     },
     {
       id: 'mantle', name: '地幔', en: 'Mantle', r: 0.9647, rIn: 0.5463, d0: 33, d1: 2900,
@@ -6979,6 +6979,9 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       c.stroke();
       c.restore();
       U.text(c, L.name + '  ' + L.en, 28, h - 84, { size: 13, weight: 800, color: '#fff' });
+      U.text(c, '注：地壳真实厚度仅占半径 0.5%，图中已放大以便观察', 28, h - 48, {
+        size: 8.6, color: 'rgba(150,175,205,.72)'
+      });
       U.text(c, L.depth, 28, h - 66, { size: 9.6, color: 'rgba(190,210,238,.85)', family: 'ui-monospace, monospace' });
       U.text(c, L.state, 28, h - 50, { size: 9.6, color: U.rgba(L.color, 0.95) });
       U.text(c, L.comp, 28, h - 34, { size: 9.4, color: 'rgba(150,175,215,.8)' });
