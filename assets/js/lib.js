@@ -214,7 +214,6 @@ window.GEO = window.GEO || {};
         return { x: e.clientX - r.left, y: e.clientY - r.top };
       };
       const onDown = (e) => {
-        if (e && e.pointerType === 'touch') return;
         down = true;
         host.classList.add('dragging');
         const p = pos(e);
@@ -229,7 +228,6 @@ window.GEO = window.GEO || {};
         if (e && e.cancelable) e.preventDefault?.();
       };
       const onMove = (e) => {
-        if (e && e.pointerType === 'touch') return;
         const p = pos(e);
         try {
           if (down) opts.onPointer?.('drag', p.x, p.y, e, p.x - lastX, p.y - lastY);
@@ -239,7 +237,6 @@ window.GEO = window.GEO || {};
         if (down && e && e.cancelable) e.preventDefault?.();
       };
       const onUp = (e) => {
-        if (e && e.pointerType === 'touch') return;
         if (!down) return;
         down = false;
         host.classList.remove('dragging');
@@ -262,8 +259,9 @@ window.GEO = window.GEO || {};
       );
     }
 
-    /* 触摸专用通道：始终绑定，主动阻止页面滚动抢占手势 */
-    if (opts.pointer) {
+    /* 触摸专用通道：只在没有 PointerEvent 的老内核（微信/QQ 内置）里启用，
+       现代浏览器统一走上面的 pointer 事件，避免两套通道互相抢手势 */
+    if (opts.pointer && !('onpointerdown' in window)) {
       let touchId = null, tlx = 0, tly = 0;
       const tpos = (t) => {
         const r = canvas.getBoundingClientRect();
