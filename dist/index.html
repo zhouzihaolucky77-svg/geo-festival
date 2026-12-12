@@ -2102,6 +2102,300 @@ main {
 
 
 
+/* =========================================================
+   模型库升级：类型角标 / 教材定位 / 搜索栏（参考地理视界的信息组织方式）
+   ========================================================= */
+
+.card-meta{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 11px;
+}
+.card-meta .tag{ align-self: center; }
+.card-chapter{
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .04em;
+  color: var(--text-3);
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px dashed rgba(148,180,255,.2);
+  white-space: nowrap;
+}
+
+/* 缩略图左上角的类型角标 */
+.card-thumb{ position: relative; }
+.thumb-kind{
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 2;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .08em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: rgba(226,240,255,.94);
+  background: rgba(8,14,26,.72);
+  border: 1px solid rgba(148,180,255,.28);
+  backdrop-filter: blur(6px);
+}
+
+/* 搜索栏 */
+.lib-bar{
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 2px 0 18px;
+}
+.lib-search{
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 340px;
+  min-width: 240px;
+  max-width: 620px;
+  height: 46px;
+  padding: 0 12px 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(148,180,255,.045);
+  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+.lib-search:hover{ background: rgba(148,180,255,.07); }
+.lib-search:focus-within{
+  border-color: rgba(34,211,238,.5);
+  box-shadow: 0 0 0 3px rgba(34,211,238,.1);
+  background: rgba(34,211,238,.05);
+}
+.lib-search-ico{ display: flex; color: var(--text-3); flex: 0 0 auto; }
+.lib-search input{
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: rgba(232,240,255,.95);
+}
+.lib-search input::placeholder{ color: var(--text-3); }
+.lib-search input::-webkit-search-cancel-button{ display: none; }
+.lib-clear{
+  flex: 0 0 auto;
+  width: 22px; height: 22px;
+  display: grid; place-items: center;
+  border: none; border-radius: 50%;
+  background: rgba(148,180,255,.14);
+  color: rgba(232,240,255,.8);
+  font-size: 14px; line-height: 1;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease;
+}
+.lib-clear[hidden]{ display: none; }
+.lib-clear:hover{ background: rgba(255,120,120,.28); color: #fff; }
+.lib-count{
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .04em;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* 空状态 */
+.lib-empty{
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 64px 24px 72px;
+  border: 1px dashed rgba(148,180,255,.18);
+  border-radius: 16px;
+  background: rgba(148,180,255,.03);
+}
+.lib-empty b{
+  display: block;
+  font-size: 16px;
+  color: rgba(232,240,255,.9);
+  margin-bottom: 8px;
+}
+.lib-empty p{ margin: 0; font-size: 13.5px; color: var(--text-3); line-height: 1.8; }
+
+@media (max-width: 620px){
+  .lib-search{ flex: 1 1 100%; max-width: none; }
+  .lib-count{ font-size: 11px; }
+}
+
+/* =========================================================
+   工具页 · 地球运动计算器
+   ========================================================= */
+.lib-tools{
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.btn-sm{ padding: 9px 16px !important; font-size: 13px !important; }
+.lib-tools-note{ font-size: 12.5px; color: var(--text-3); }
+
+.sun-tool{
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, .95fr);
+  gap: 22px;
+  margin-top: 26px;
+  align-items: start;
+}
+@media (max-width: 900px){
+  .sun-tool{ grid-template-columns: 1fr; }
+}
+
+.sun-stage{
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(34,211,238,.07), transparent 60%),
+    rgba(8,14,26,.55);
+  padding: 14px 14px 10px;
+}
+.sun-canvas-wrap{
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 240px;
+}
+.sun-canvas-wrap canvas{ display: block; width: 100%; height: 100%; }
+.sun-hint{
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-family: var(--mono);
+  padding: 6px 0 2px;
+  letter-spacing: .02em;
+}
+
+.sun-panel{
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(148,180,255,.035);
+  padding: 20px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.sun-ctrl{ display: flex; flex-direction: column; gap: 9px; }
+.sun-label{
+  font-size: 12.5px;
+  color: var(--text-3);
+  letter-spacing: .06em;
+  font-family: var(--mono);
+}
+.sun-row{ display: flex; align-items: center; gap: 12px; }
+.sun-row input[type="range"]{
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: #22d3ee;
+  height: 4px;
+}
+.sun-out{
+  flex: 0 0 auto;
+  min-width: 96px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: rgba(232,240,255,.95);
+}
+.sun-quick{ display: flex; flex-wrap: wrap; gap: 7px; }
+.sun-quick button{
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(148,180,255,.05);
+  color: var(--text-3);
+  cursor: pointer;
+  transition: all .18s ease;
+}
+.sun-quick button:hover{
+  color: #dff4ff;
+  border-color: rgba(34,211,238,.45);
+  background: rgba(34,211,238,.1);
+}
+
+.sun-readouts{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.sun-ro{
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(148,180,255,.045);
+}
+.sun-ro span{ font-size: 11px; color: var(--text-3); letter-spacing: .03em; }
+.sun-ro b{
+  font-family: var(--mono);
+  font-size: 14px;
+  color: #eaf4ff;
+  font-weight: 600;
+}
+
+.sun-note{
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: rgba(210,226,246,.86);
+  padding: 11px 13px;
+  border-radius: 10px;
+  border-left: 3px solid #f0a020;
+  background: rgba(240,160,32,.08);
+}
+
+/* 课堂例题 */
+.sun-egs{
+  margin-top: 26px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(148,180,255,.03);
+  padding: 18px 20px 20px;
+}
+.sun-egs-head{ display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.sun-egs-head b{ font-size: 15px; color: rgba(232,240,255,.95); }
+.sun-egs-head span{ font-size: 12px; color: var(--text-3); }
+.sun-egs-grid{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 11px;
+}
+.sun-egs-grid button{
+  text-align: left;
+  font-family: inherit;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(148,180,255,.04);
+  cursor: pointer;
+  transition: all .18s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sun-egs-grid button:hover{
+  border-color: rgba(34,211,238,.45);
+  background: rgba(34,211,238,.08);
+  transform: translateY(-1px);
+}
+.sun-egs-grid b{ font-size: 13px; color: #e8f4ff; font-weight: 600; }
+.sun-egs-grid span{ font-size: 11.5px; color: var(--text-3); line-height: 1.5; }
+
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b1024'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%2322d3ee'/%3E%3Cellipse cx='32' cy='32' rx='27' ry='11' fill='none' stroke='%23f0a020' stroke-width='2.5'/%3E%3C/svg%3E" />
 </head>
@@ -2300,6 +2594,8 @@ window.GEO.models = [
   {
     id: 'seasons',
     cat: 'cosmos',
+    kind: '交互演示',
+    chapter: '必修一 · 第一章',
     title: '地球公转与四季',
     subtitle: '拖动日期，看正午太阳高度与昼夜长短',
     desc: '把黄赤交角、直射点移动、昼夜长短、正午太阳高度放在同一个模型里。滑动日期与纬度，四个量会同步变化。',
@@ -2311,6 +2607,8 @@ window.GEO.models = [
   {
     id: 'solar-system',
     cat: 'cosmos',
+    kind: '3D 交互',
+    chapter: '必修一 · 第一章',
     title: '太阳系与天体系统',
     subtitle: '拖动星轨，观察八大行星的公转',
     desc: '以对数尺度还原八大行星的轨道与公转周期。拖动视角、调节速度，理解“天体系统”的层级与行星运动的规律。',
@@ -2322,6 +2620,8 @@ window.GEO.models = [
   {
     id: 'earth-layers',
     cat: 'cosmos',
+    kind: '3D 交互',
+    chapter: '必修一 · 第一章',
     title: '地球圈层结构',
     subtitle: '三维剖切，转动地球看内部圈层',
     desc: '3D 球体剖切：拖动旋转、调整剖切角度，从任意方向观察地壳、地幔、外核与内核，右侧速度剖面按 PREM 模型实测值绘制。',
@@ -2333,6 +2633,8 @@ window.GEO.models = [
   {
     id: 'atmos-layers',
     cat: 'atmos',
+    kind: '交互演示',
+    chapter: '必修一 · 第二章',
     title: '大气的垂直分层',
     subtitle: '拖动高度，读出气温曲线的每一次转折',
     desc: '从地面到 100 km，气温曲线出现三次方向变化。拖动高度指针，查看各层的气温、气压、人类活动与典型现象。',
@@ -2344,6 +2646,8 @@ window.GEO.models = [
   {
     id: 'thermal-circulation',
     cat: 'atmos',
+    kind: '交互演示',
+    chapter: '必修一 · 第二章',
     title: '热力环流',
     subtitle: '加热一块地面，看空气如何自己转起来',
     desc: '移动热源与冷源，实时模拟垂直运动、水平气压梯度力、地转偏向力共同作用下的环流，并对应到海陆风、城市风。',
@@ -2355,6 +2659,8 @@ window.GEO.models = [
   {
     id: 'three-cell',
     cat: 'atmos',
+    kind: '3D 交互',
+    chapter: '必修一 · 第二章',
     title: '三圈环流与气压带',
     subtitle: '在 3D 地球上旋转，看气压带与风带如何闭合',
     desc: '在可以旋转的 3D 地球上，七个气压带、六个风带与三圈环流一次看全。拖动地球从任意角度观察它们如何闭合。',
@@ -2366,6 +2672,8 @@ window.GEO.models = [
   {
     id: 'ocean-currents',
     cat: 'atmos',
+    kind: '交互演示',
+    chapter: '必修一 · 第三章',
     title: '世界洋流分布',
     subtitle: '让粒子顺着洋流跑一遍太平洋与大西洋',
     desc: '在简化世界地图上流动的洋流粒子。点击任意洋流查看性质（寒流/暖流）及其对沿岸气候的影响。',
@@ -2377,6 +2685,8 @@ window.GEO.models = [
   {
     id: 'rock-cycle',
     cat: 'litho',
+    kind: '交互演示',
+    chapter: '必修一 · 第四章',
     title: '岩石圈物质循环',
     subtitle: '岩浆、沉积物、变质岩之间怎么转换',
     desc: '点击任意岩石类型，查看它的成因与代表岩石。追踪一条岩浆从地幔出发、最终变回岩浆的完整路径。',
@@ -2388,6 +2698,8 @@ window.GEO.models = [
   {
     id: 'contour-map',
     cat: 'litho',
+    kind: '3D 交互',
+    chapter: '必修一 · 第四章',
     title: '等高线与地形',
     subtitle: '三维地形上，等高线即时重算',
     desc: '三维地表上直接绘制等高线：拖动山峰，地形与等值线同步重算，旋转视角即可看清“密陡疏缓”的空间含义。',
@@ -2399,6 +2711,8 @@ window.GEO.models = [
   {
     id: 'karst',
     cat: 'litho',
+    kind: '交互演示',
+    chapter: '必修一 · 第四章',
     title: '喀斯特地貌演化',
     subtitle: '用时间滑块倒放百万年的溶蚀',
     desc: '石灰岩在流水溶蚀下，从溶沟、漏斗、落水洞一路演化到峰林、峰丛。拖动时间轴，看每一阶段的地表与地下形态。',
@@ -2410,6 +2724,8 @@ window.GEO.models = [
   {
     id: 'location',
     cat: 'human',
+    kind: '交互演示',
+    chapter: '必修二 · 第三章',
     title: '区位因素分析',
     subtitle: '给工厂选址：每一个权重都会改变答案',
     desc: '拖动交通、劳动力、市场、环境等权重滑块，地图上的最优区位会实时迁移。理解“区位选择”是如何被多因素共同决定的。',
@@ -2421,6 +2737,8 @@ window.GEO.models = [
   {
     id: 'gis-layers',
     cat: 'human',
+    kind: '交互演示',
+    chapter: '必修二 · 第三章',
     title: 'GIS 图层叠加分析',
     subtitle: '三层数据叠在一起，就变成了决策依据',
     desc: '坡度、河流、土地覆盖三个图层独立显示，再叠加求交，找出“适合建水库”的栅格。亲手体验 GIS 的核心思想。',
@@ -10440,6 +10758,405 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
   <!-- 站点框架放最后，确保模型已注册 -->
   <script>
 /* =========================================================
+   工具 · 地球运动计算器
+   输入纬度与日期 → 直射点纬度 / 正午太阳高度 / 昼长 / 日出日落
+   公式为教材标准式（忽略大气折射与均时差）
+   ========================================================= */
+(function (G) {
+  'use strict';
+  const U = G.util;
+  const RAD = Math.PI / 180;
+  const D2R = RAD;
+
+  /* ---------- 天文计算 ---------- */
+  const dayOfYear = (m, d) => {
+    const cum = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    return cum[m - 1] + d;
+  };
+  const declOf = (n) => 23.44 * Math.sin(D2R * (360 / 365) * (n - 81));   // 太阳赤纬 δ
+  const noonAlt = (lat, dec) => 90 - Math.abs(lat - dec);                 // 正午太阳高度
+  const dayLen = (lat, dec) => {
+    const c = -Math.tan(lat * D2R) * Math.tan(dec * D2R);
+    if (c <= -1) return 24;      // 极昼
+    if (c >= 1) return 0;        // 极夜
+    return 2 * Math.acos(c) / D2R / 15;
+  };
+  const solarAlt = (lat, dec, hourAngle) => {
+    const s = Math.sin(lat * D2R) * Math.sin(dec * D2R) +
+      Math.cos(lat * D2R) * Math.cos(dec * D2R) * Math.cos(hourAngle * D2R);
+    return Math.asin(Math.max(-1, Math.min(1, s))) / D2R;
+  };
+  const hhmm = (h) => {
+    if (!isFinite(h)) return '—';
+    const t = ((h % 24) + 24) % 24;
+    const hh = Math.floor(t);
+    const mm = Math.round((t - hh) * 60);
+    return String(hh === 24 ? 0 : hh).padStart(2, '0') + ':' + String(mm === 60 ? 0 : mm).padStart(2, '0');
+  };
+
+  const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const nToDate = (n) => {
+    let rest = n, m = 1;
+    while (m <= 12 && rest > MONTH_DAYS[m - 1]) { rest -= MONTH_DAYS[m - 1]; m++; }
+    return { m: Math.min(m, 12), d: Math.max(1, rest) };
+  };
+
+  /* ---------- 页面 ---------- */
+  G.renderSunCalc = function () {
+    const sec = document.createElement('div');
+    sec.className = 'wrap';
+
+    const head = document.createElement('div');
+    head.className = 'model-header';
+    head.innerHTML = `
+      <a class="backlink" href="#/models">${G.icon('back', 16)} 返回模型库</a>
+      <h1>地球运动计算器</h1>
+      <p class="subtitle">
+        给定纬度与日期，直接算出这一天的太阳直射点、正午太阳高度、昼长与日出日落时刻。
+        公式取自教材标准式，可与课堂练习互相验算。
+      </p>`;
+    sec.append(head);
+
+    const body = document.createElement('div');
+    body.className = 'sun-tool';
+    body.innerHTML = `
+      <div class="sun-stage">
+        <div class="sun-canvas-wrap"><canvas id="sunCanvas"></canvas></div>
+        <div class="sun-hint">横轴为地方时 · 纵轴为太阳高度角 · 虚线为地平线</div>
+      </div>
+      <div class="sun-panel">
+        <div class="sun-ctrl">
+          <label class="sun-label" for="sunLat">观测纬度</label>
+          <div class="sun-row">
+            <input type="range" id="sunLat" min="-90" max="90" step="1" value="23" />
+            <output class="sun-out" id="sunLatOut">23°N</output>
+          </div>
+          <div class="sun-quick" id="sunLatQuick">
+            <button type="button" data-lat="0">赤道</button>
+            <button type="button" data-lat="23.5">北回归线</button>
+            <button type="button" data-lat="40">40°N</button>
+            <button type="button" data-lat="-23.5">南回归线</button>
+          </div>
+        </div>
+
+        <div class="sun-ctrl">
+          <label class="sun-label" for="sunDay">日期</label>
+          <div class="sun-row">
+            <input type="range" id="sunDay" min="1" max="365" step="1" value="172" />
+            <output class="sun-out" id="sunDayOut">6 月 21 日</output>
+          </div>
+          <div class="sun-quick" id="sunDayQuick">
+            <button type="button" data-day="80">春分</button>
+            <button type="button" data-day="172">夏至</button>
+            <button type="button" data-day="266">秋分</button>
+            <button type="button" data-day="355">冬至</button>
+          </div>
+        </div>
+
+        <div class="sun-readouts" id="sunReadouts"></div>
+        <div class="sun-note" id="sunNote"></div>
+      </div>`;
+    sec.append(body);
+
+    /* ---- 课堂例题 ---- */
+    const eg = document.createElement('div');
+    eg.className = 'sun-egs';
+    eg.innerHTML = `
+      <div class="sun-egs-head">
+        <b>课堂例题</b>
+        <span>点一下，参数自动跳到题目条件，答案直接看上面的读数</span>
+      </div>
+      <div class="sun-egs-grid">
+        <button type="button" data-lat="40" data-day="172">
+          <b>北京（40°N）夏至</b>
+          <span>正午太阳高度是多少？</span>
+        </button>
+        <button type="button" data-lat="1" data-day="80">
+          <b>新加坡（1°N）春分</b>
+          <span>这一天昼长几小时？</span>
+        </button>
+        <button type="button" data-lat="53" data-day="355">
+          <b>漠河（53°N）冬至</b>
+          <span>昼长与正午太阳高度？</span>
+        </button>
+        <button type="button" data-lat="-33" data-day="355">
+          <b>悉尼（33°S）冬至</b>
+          <span>为什么那里正是夏天？</span>
+        </button>
+      </div>`;
+    sec.append(eg);
+    eg.querySelectorAll('button').forEach((b) => {
+      b.addEventListener('click', () => {
+        sLat.value = b.dataset.lat;
+        sDay.value = b.dataset.day;
+        lat = Number(b.dataset.lat);
+        day = Number(b.dataset.day);
+        draw();
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    /* ---- 读数卡 ---- */
+    const items = [
+      ['decl', '太阳直射点'],
+      ['noon', '正午太阳高度'],
+      ['span', '昼长'],
+      ['rise', '日出（地方时）'],
+      ['set', '日落（地方时）'],
+      ['shadow', '正午影长 / 物高']
+    ];
+    const roEl = body.querySelector('#sunReadouts');
+    const ro = {};
+    items.forEach(([k, label]) => {
+      const d = document.createElement('div');
+      d.className = 'sun-ro';
+      d.innerHTML = `<span>${label}</span><b data-k="${k}">—</b>`;
+      roEl.append(d);
+      ro[k] = d.querySelector('b');
+    });
+
+    const cv = body.querySelector('#sunCanvas');
+    const c = cv.getContext('2d');
+    const sLat = body.querySelector('#sunLat');
+    const sDay = body.querySelector('#sunDay');
+    const oLat = body.querySelector('#sunLatOut');
+    const oDay = body.querySelector('#sunDayOut');
+    const note = body.querySelector('#sunNote');
+
+    let lat = 23, day = 172;
+    let dim = { w: 0, h: 0, dpr: 1 };
+
+    const fmtLat = (v) => {
+      const a = Math.abs(v);
+      const s = Number.isInteger(a) ? a : a.toFixed(1);
+      return v === 0 ? '0°（赤道）' : s + '°' + (v > 0 ? 'N' : 'S');
+    };
+
+    const measure = () => {
+      const wrap = cv.parentElement;
+      const r = wrap.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(220, r.width), h = Math.max(220, r.height);
+      if (w === dim.w && h === dim.h && dpr === dim.dpr) return false;
+      dim = { w, h, dpr };
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+      cv.style.width = w + 'px';
+      cv.style.height = h + 'px';
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return true;
+    };
+
+    const draw = () => {
+      measure();
+      const w = dim.w, h = dim.h;
+      c.clearRect(0, 0, w, h);
+
+      const dec = declOf(day);
+      const dl = dayLen(lat, dec);
+      const noon = noonAlt(lat, dec);
+
+      // 绘图区
+      const padL = 46, padR = 18, padT = 22, padB = 34;
+      const gw = w - padL - padR, gh = h - padT - padB;
+      const yMin = -30, yMax = 90;
+      const X = (t) => padL + (t / 24) * gw;
+      const Y = (a) => padT + (1 - (a - yMin) / (yMax - yMin)) * gh;
+
+      // 夜色渐变底
+      const g1 = c.createLinearGradient(0, padT, 0, padT + gh);
+      g1.addColorStop(0, 'rgba(58,120,220,.12)');
+      g1.addColorStop(0.55, 'rgba(18,40,80,.10)');
+      g1.addColorStop(1, 'rgba(6,12,24,.30)');
+      c.fillStyle = g1;
+      c.fillRect(padL, padT, gw, gh);
+
+      // 网格
+      c.save();
+      c.strokeStyle = 'rgba(148,180,255,.10)';
+      c.lineWidth = 1;
+      for (let a = yMin; a <= yMax; a += 30) {
+        const y = Y(a);
+        c.beginPath(); c.moveTo(padL, y); c.lineTo(padL + gw, y); c.stroke();
+        U.text(c, a + '°', padL - 7, y, {
+          size: 8, align: 'right', color: 'rgba(140,168,210,.6)', family: 'ui-monospace, monospace'
+        });
+      }
+      for (let t = 0; t <= 24; t += 4) {
+        const x = X(t);
+        c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + gh); c.stroke();
+        U.text(c, t + ':00', x, padT + gh + 12, {
+          size: 8, align: 'center', color: 'rgba(140,168,210,.6)', family: 'ui-monospace, monospace'
+        });
+      }
+      c.restore();
+
+      // 地平线
+      c.save();
+      c.strokeStyle = 'rgba(148,180,255,.42)';
+      c.setLineDash([5, 5]);
+      c.beginPath(); c.moveTo(padL, Y(0)); c.lineTo(padL + gw, Y(0)); c.stroke();
+      c.restore();
+      U.text(c, '地平线', padL + gw - 4, Y(0) - 9, {
+        size: 8, align: 'right', color: 'rgba(148,180,255,.6)'
+      });
+
+      // 白昼填充
+      const pts = [];
+      for (let t = 0; t <= 24; t += 0.1) {
+        const ha = 15 * (t - 12);
+        pts.push([X(t), Y(solarAlt(lat, dec, ha))]);
+      }
+      c.save();
+      c.beginPath();
+      c.moveTo(pts[0][0], Y(0));
+      pts.forEach(([x, y]) => c.lineTo(x, y));
+      c.lineTo(pts[pts.length - 1][0], Y(0));
+      c.closePath();
+      const g2 = c.createLinearGradient(0, Y(90), 0, Y(0));
+      g2.addColorStop(0, 'rgba(240,168,50,.34)');
+      g2.addColorStop(1, 'rgba(240,168,50,.02)');
+      c.fillStyle = g2;
+      c.fill();
+      c.restore();
+
+      // 高度曲线
+      c.save();
+      c.strokeStyle = '#f0b03a';
+      c.lineWidth = 2.2;
+      c.lineJoin = 'round';
+      c.beginPath();
+      pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.stroke();
+      c.restore();
+
+      // 正午与日出日落
+      const drawMark = (t, label, color) => {
+        if (!isFinite(t) || t < 0 || t > 24) return;
+        const x = X(t);
+        c.save();
+        c.strokeStyle = color;
+        c.globalAlpha = 0.5;
+        c.setLineDash([3, 4]);
+        c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + gh); c.stroke();
+        c.restore();
+        U.text(c, label, x, padT - 8, { size: 8, align: 'center', color });
+      };
+      if (dl > 0 && dl < 24) {
+        const rise = 12 - dl / 2, set = 12 + dl / 2;
+        drawMark(rise, hhmm(rise), 'rgba(160,200,255,.85)');
+        drawMark(set, hhmm(set), 'rgba(160,200,255,.85)');
+      }
+      if (noon > 0) {
+        U.dot(c, X(12), Y(noon), 4, '#ffd27a');
+        U.text(c, `${noon.toFixed(1)}°`, X(12), Y(noon) - 12, {
+          size: 9, align: 'center', color: '#ffd27a', weight: 700, family: 'ui-monospace, monospace'
+        });
+      }
+
+      // 标题
+      U.text(c, '这一天太阳高度的变化', padL, padT - 12, {
+        size: 10, color: 'rgba(220,234,252,.95)', weight: 700
+      });
+
+      // ---- 读数 ----
+      const dd = nToDate(day);
+      oLat.textContent = fmtLat(lat);
+      oDay.textContent = `${dd.m} 月 ${dd.d} 日`;
+
+      const declTxt = Math.abs(dec) < 0.15 ? '0°（赤道）'
+        : Math.abs(Math.abs(dec) - 23.44) < 0.3 ? (dec > 0 ? '23.4°N（北回归线）' : '23.4°S（南回归线）')
+        : Math.abs(dec).toFixed(1) + '°' + (dec > 0 ? 'N' : 'S');
+      ro.decl.textContent = declTxt;
+
+      if (noon > 0) {
+        ro.noon.textContent = noon.toFixed(1) + '°';
+        ro.shadow.textContent = (1 / Math.tan(noon * D2R)).toFixed(2) + ' 倍';
+      } else if (noon === 0) {
+        ro.noon.textContent = '0°（恰好擦地平线）';
+        ro.shadow.textContent = '极长';
+      } else {
+        ro.noon.textContent = '太阳不出地平线';
+        ro.shadow.textContent = '—';
+      }
+
+      if (dl >= 23.99) {
+        ro.span.textContent = '极昼（24 小时）';
+        ro.rise.textContent = '—'; ro.set.textContent = '—';
+      } else if (dl <= 0.01) {
+        ro.span.textContent = '极夜（0 小时）';
+        ro.rise.textContent = '—'; ro.set.textContent = '—';
+      } else {
+        const hh = Math.floor(dl), mm = Math.round((dl - hh) * 60);
+        ro.span.textContent = `${hh} 小时 ${String(mm).padStart(2, '0')} 分`;
+        ro.rise.textContent = hhmm(12 - dl / 2);
+        ro.set.textContent = hhmm(12 + dl / 2);
+      }
+
+      // 结论
+      let txt;
+      if (dl >= 23.99) {
+        txt = `这里是极昼：太阳整天不落，午夜高度角仍有 ${((lat >= 0) === (dec >= 0) ? (lat * (lat >= 0 ? 1 : -1) + dec - 90) : 0).toFixed(1)}°。`;
+        txt = '这里是极昼：太阳一整天都不落下，午夜也能看见太阳。';
+      } else if (dl <= 0.01) {
+        txt = '这里是极夜：太阳一整天都不升起，正午也只是灰蒙蒙的一线天光。';
+      } else if (Math.abs(noon - 90) < 0.3) {
+        txt = `太阳正当头：这天正午太阳直射本纬度，物体没有影子。`;
+      } else if (Math.abs(lat - dec) < 0.3 && Math.abs(lat) < 23.6) {
+        txt = `正午太阳直射观测点，高度角 ${noon.toFixed(1)}°，这天影长为 0。`;
+      } else {
+        const side = lat > dec ? '正南' : '正北';
+        txt = `正午太阳位于${side}方，高度角 ${noon.toFixed(1)}°；昼长 ${dl.toFixed(2)} 小时，${lat >= 0 ? '北' : '南'}半球此时${dl > 12 ? '昼长夜短' : dl < 12 ? '昼短夜长' : '昼夜等长'}。`;
+      }
+      note.textContent = txt;
+    };
+
+    const onLat = () => { lat = Number(sLat.value); draw(); };
+    const onDay = () => { day = Number(sDay.value); draw(); };
+    sLat.addEventListener('input', onLat);
+    sDay.addEventListener('input', onDay);
+
+    body.querySelectorAll('#sunLatQuick button').forEach((b) => {
+      b.addEventListener('click', () => {
+        sLat.value = b.dataset.lat;
+        onLat();
+      });
+    });
+    body.querySelectorAll('#sunDayQuick button').forEach((b) => {
+      b.addEventListener('click', () => {
+        sDay.value = b.dataset.day;
+        onDay();
+      });
+    });
+
+    let rt = 0;
+    const onResize = () => { clearTimeout(rt); rt = setTimeout(draw, 120); };
+    window.addEventListener('resize', onResize);
+
+    requestAnimationFrame(() => { draw(); });
+
+    const wrap = document.createElement('div');
+    wrap.append(sec);
+
+    const foot = document.createElement('div');
+    foot.className = 'model-note';
+    foot.style.margin = '26px auto 0';
+    foot.style.maxWidth = '980px';
+    foot.textContent = '公式：太阳赤纬 δ = 23.44° × sin[360°/365 × (N − 81)]；正午太阳高度 H = 90° − |φ − δ|；' +
+      '昼长由 cos ω₀ = −tan φ · tan δ 求得。忽略大气折射与均时差，结果与教材例题一致，但与气象台时刻可能相差几分钟。';
+    sec.append(foot);
+
+    wrap._cleanup = () => {
+      window.removeEventListener('resize', onResize);
+      clearTimeout(rt);
+    };
+    return wrap;
+  };
+})(window.GEO);
+
+</script>
+  <script>
+/* =========================================================
    全站氛围层：动态星空 / 星云 / 鼠标光晕
    轻量：30fps、切到后台自动暂停、尊重"减少动态效果"
    ========================================================= */
@@ -10794,12 +11511,16 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     a.innerHTML = `
       <div class="card-thumb">
         <img src="${(window.__THUMBS__ && window.__THUMBS__[m.id]) || `assets/img/thumbs/${m.id}.jpg`}" alt="${m.title} 预览" loading="lazy" decoding="async" />
+        ${m.kind ? `<span class="thumb-kind">${m.kind}</span>` : ''}
       </div>
       <div class="card-top">
         <span class="card-icon">${icon(cat.icon, 24)}</span>
         <span class="card-time">${String((idx ?? 0) + 1).padStart(2, '0')} · ${m.minutes} 分钟</span>
       </div>
-      <span class="tag">${m.tag}</span>
+      <div class="card-meta">
+        <span class="tag">${m.tag}</span>
+        ${m.chapter ? `<span class="card-chapter">${m.chapter}</span>` : ''}
+      </div>
       <h3>${m.title}</h3>
       <p>${m.desc}</p>
       <span class="card-foot">开始探究 ${icon('arrow', 15)}</span>`;
@@ -10833,15 +11554,18 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
           <span class="chip">适用 <b>高一 · 高二</b></span>
           <span class="chip"><b>${catCount}</b> 大知识板块</span>
           <span class="chip"><b>${modelCount}</b> 个交互模型</span>
+          <span class="chip"><b>1</b> 个计算工具</span>
           <span class="chip">手机 / 平板 / 电脑通用</span>
         </div>
         <div class="hero-cta">
           <a class="btn btn-primary" href="#/models">进入模型库 ${icon('arrow', 17)}</a>
           <a class="btn btn-ghost" href="#/model/seasons">先看一个例子</a>
+          <a class="btn btn-ghost" href="#/tool/sun">${icon('sun', 16)} 算一算太阳高度</a>
         </div>
         <div class="stats">
           <div class="stat"><b>${modelCount}</b><span>交互模型</span></div>
           <div class="stat"><b>${catCount}</b><span>知识板块</span></div>
+          <div class="stat"><b>1</b><span>计算工具</span></div>
           <div class="stat"><b>0</b><span>第三方依赖</span></div>
           <div class="stat"><b>100%</b><span>可离线运行</span></div>
         </div>
@@ -10907,20 +11631,61 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     head.innerHTML = `
       <a class="backlink" href="#/">${icon('back', 16)} 返回首页</a>
       <h1>全部交互模型</h1>
-      <p class="subtitle">按板块筛选，或直接打开任意一个模型开始探究。</p>`;
+      <p class="subtitle">按板块筛选、按关键词搜索，或直接打开任意一个模型开始探究。搜索框里输入「洋流」「昼夜」「权重」都能命中。</p>
+      <div class="lib-tools">
+        <a class="btn btn-ghost btn-sm" href="#/tool/sun">${G.icon('sun', 16)} 地球运动计算器</a>
+        <span class="lib-tools-note">输入纬度与日期，直接算出正午太阳高度与昼长</span>
+      </div>`;
     sec.append(head);
+
+    // 搜索栏 + 结果计数
+    const bar = document.createElement('div');
+    bar.className = 'lib-bar';
+    bar.innerHTML = `
+      <label class="lib-search">
+        <span class="lib-search-ico">${icon('globe', 16)}</span>
+        <input type="search" id="libSearch" placeholder="搜索模型、知识点或教材章节…" autocomplete="off" spellcheck="false" />
+        <button class="lib-clear" type="button" aria-label="清空搜索" hidden>×</button>
+      </label>
+      <span class="lib-count" id="libCount"></span>`;
+    sec.append(bar);
 
     const filters = document.createElement('div');
     filters.className = 'filters';
     const grid = document.createElement('div');
     grid.className = 'grid';
 
+    let curCat = 'all';
+    let keyword = '';
+
     const allCats = [{ key: 'all', name: '全部', color: '#22d3ee' }].concat(G.categories);
-    const render = (key) => {
+
+    const match = (m) => {
+      if (curCat !== 'all' && m.cat !== curCat) return false;
+      const kw = keyword.trim().toLowerCase();
+      if (!kw) return true;
+      const hay = [m.title, m.subtitle, m.desc, m.tag, m.kind, m.chapter, m.insight]
+        .filter(Boolean).join(' ').toLowerCase();
+      return kw.split(/\s+/).every((w) => hay.indexOf(w) >= 0);
+    };
+
+    const render = () => {
+      const list = G.models.filter(match);
       grid.innerHTML = '';
-      G.models
-        .filter((m) => key === 'all' || m.cat === key)
-        .forEach((m, i) => grid.append(card(m, i)));
+      list.forEach((m, i) => grid.append(card(m, i)));
+      const cnt = bar.querySelector('#libCount');
+      if (cnt) {
+        cnt.textContent = (curCat === 'all' && !keyword.trim())
+          ? `共 ${list.length} 个模型`
+          : `筛出 ${list.length} / ${G.models.length} 个`;
+      }
+      if (!list.length) {
+        grid.innerHTML = `
+          <div class="lib-empty">
+            <b>没有匹配的模型</b>
+            <p>换个词试试，例如「环流」「等高线」「区位」「必修一」；也可以点上面的「全部」看所有模型。</p>
+          </div>`;
+      }
     };
 
     allCats.forEach((c, i) => {
@@ -10931,12 +11696,27 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       b.addEventListener('click', () => {
         filters.querySelectorAll('.filter-btn').forEach((x) => x.classList.remove('active'));
         b.classList.add('active');
-        render(c.key);
+        curCat = c.key;
+        render();
       });
       filters.append(b);
     });
 
-    render('all');
+    // 搜索交互
+    const input = bar.querySelector('#libSearch');
+    const clearBtn = bar.querySelector('.lib-clear');
+    const syncClear = () => { if (clearBtn) clearBtn.hidden = !input.value; };
+    input.addEventListener('input', () => { keyword = input.value; syncClear(); render(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { input.value = ''; keyword = ''; syncClear(); render(); input.blur(); }
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        input.value = ''; keyword = ''; syncClear(); render(); input.focus();
+      });
+    }
+
+    render();
     sec.append(filters, grid);
     return sec;
   };
@@ -11359,6 +12139,9 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     } else if (parts[0] === 'credits') {
       view = renderCredits();
       navName = 'credits';
+    } else if (parts[0] === 'tool' && parts[1] === 'sun') {
+      view = G.renderSunCalc();
+      navName = 'models';
     } else if (parts[0] === 'model' && parts[1]) {
       view = renderModel(parts[1]);
       navName = 'models';
@@ -11394,6 +12177,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     else if (parts[0] === 'credits') document.title = `素材与工具 · ${G.site.title}`;
     else if (parts[0] === 'about') document.title = `关于 · ${G.site.title}`;
     else if (parts[0] === 'models') document.title = `全部模型 · ${G.site.title}`;
+    else if (parts[0] === 'tool') document.title = `地球运动计算器 · ${G.site.title}`;
     else document.title = G.site.title;
   };
 
