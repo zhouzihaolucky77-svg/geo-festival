@@ -353,59 +353,108 @@
         }
       }
 
-      // 石峰（由远及近）
-      const peakScale = 0.75 + 0.35 * e;
+      // 石峰（由远及近）：溶蚀只做减法 —— 越往后越矮、越瘦、越破碎
+      const peakScale = 1.0 - 0.56 * e;
       for (const pk of PEAKS) {
         // 天坑范围内不长峰
         const du = (pk.u - 0.60) / 0.13, dv = (pk.v - 0.52) / 0.13;
         if (sinkOpen > 0.4 && du * du + dv * dv < 1) continue;
-        // 越靠后越矮、越淡
+        // 矮峰先被溶平
+        if (pk.h < 0.78 && e > 0.52 + pk.u * 0.34) continue;
+
         const depth = 0.62 + 0.38 * (1 - pk.v);
         const H = (Y1 - Y0) * 0.62 * pk.h * peakScale * depth;
-        const bw = (X1 - X0) * pk.w * (0.75 + 0.55 * (1 - pk.v));
+        if (H < 8) continue;
+        const bw = (X1 - X0) * pk.w * (0.75 + 0.55 * (1 - pk.v)) * (1 - 0.24 * e);
         const q = top(pk.u, pk.v);
         const bx = q.x, by = q.y;
+        const seed = pk.u * 131 + pk.v * 977;
 
-        // 影子
-        c.fillStyle = 'rgba(30,40,26,.28)';
+        // 影子（越溶越短）
+        c.fillStyle = 'rgba(28,38,24,.26)';
         c.beginPath();
-        c.ellipse(bx + bw * 0.25, by + 2, bw * 1.15, bw * 0.42, 0, 0, Math.PI * 2);
+        c.ellipse(bx + bw * 0.25, by + 2, bw * 1.15 * peakScale, bw * 0.40, 0, 0, Math.PI * 2);
         c.fill();
 
-        // 峰体
-        c.beginPath();
-        c.moveTo(bx - bw, by);
-        c.quadraticCurveTo(bx - bw * 0.72, by - H * 0.55, bx - bw * 0.30, by - H);
-        c.lineTo(bx + bw * 0.26, by - H * 0.98);
-        c.quadraticCurveTo(bx + bw * 0.74, by - H * 0.5, bx + bw, by);
-        c.closePath();
+        // 峰体轮廓：底宽顶尖，侧壁带溶蚀坑洼
+        const STEPS = 9;
+        const L = [], R = [];
+        for (let k = 0; k <= STEPS; k++) {
+          const f = k / STEPS;                    // 0 底 → 1 顶
+          const taper = Math.max(0.50 - 0.12 * e, Math.pow(1 - f, 0.62));
+          const jagL = (hash(seed + k * 7.13) - 0.5) * 0.22 * e;
+          const jagR = (hash(seed + k * 11.7 + 40) - 0.5) * 0.22 * e;
+          const yy = by - H * f;
+          L.push({ x: bx - bw * Math.max(0.04, taper * (1 + jagL)), y: yy });
+          R.push({ x: bx + bw * Math.max(0.04, taper * (1 + jagR)) * (1 - 0.06 * e), y: yy });
+        }
+        const bodyPath = () => {
+          c.beginPath();
+          c.moveTo(L[0].x, by + 2);
+          for (let k = 1; k <= STEPS; k++) c.lineTo(L[k].x, L[k].y);
+          c.lineTo(R[STEPS].x, R[STEPS].y);
+          for (let k = STEPS; k >= 0; k--) c.lineTo(R[k].x, R[k].y);
+          c.closePath();
+        };
+
+        // 峰体：左亮右暗
+        bodyPath();
         const gp = c.createLinearGradient(bx - bw, by - H, bx + bw, by);
-        gp.addColorStop(0, '#d8d2c2');
-        gp.addColorStop(0.55, '#b9b3a2');
-        gp.addColorStop(1, '#8d8676');
+        gp.addColorStop(0, '#e2ddcd');
+        gp.addColorStop(0.42, '#c8c2b0');
+        gp.addColorStop(0.72, '#a8a291');
+        gp.addColorStop(1, '#7d7767');
         c.fillStyle = gp;
         c.fill();
 
-        // 侧面阴影
-        c.beginPath();
-        c.moveTo(bx + bw * 0.05, by);
-        c.lineTo(bx + bw * 0.26, by - H * 0.98);
-        c.quadraticCurveTo(bx + bw * 0.74, by - H * 0.5, bx + bw, by);
-        c.closePath();
-        c.fillStyle = 'rgba(88,82,70,.42)';
-        c.fill();
-
-        // 顶上植被
-        c.beginPath();
-        c.ellipse(bx - bw * 0.02, by - H * 0.99, bw * 0.40, bw * 0.20, 0, 0, Math.PI * 2);
-        c.fillStyle = `rgba(${96 + Math.round(30 * hash(pk.u * 77))},${150 + Math.round(30 * hash(pk.v * 91))},80,.92)`;
-        c.fill();
-        // 山腰零星灌丛
-        for (let k = 0; k < 2; k++) {
-          const f = 0.45 + k * 0.28;
+        // 层理 + 溶沟（裁在峰体内）
+        c.save();
+        bodyPath();
+        c.clip();
+        // 水平层理
+        c.strokeStyle = 'rgba(120,112,96,.28)';
+        c.lineWidth = 0.9;
+        for (let k = 1; k <= 4; k++) {
+          const yy = by - H * (k / 5) + (hash(seed + k * 3.3) - 0.5) * 3;
           c.beginPath();
-          c.ellipse(bx - bw * (0.3 - k * 0.3), by - H * f, bw * 0.22, bw * 0.12, 0, 0, Math.PI * 2);
-          c.fillStyle = 'rgba(84,126,64,.75)';
+          c.moveTo(bx - bw * 1.2, yy);
+          c.lineTo(bx + bw * 1.2, yy - 1.5);
+          c.stroke();
+        }
+        // 竖向溶沟：越溶越深
+        const grooves = 3 + Math.round(3 * e);
+        for (let k = 0; k < grooves; k++) {
+          const u = (k + 0.5) / grooves - 0.5;
+          const x0 = bx + u * bw * 1.7;
+          const yTop = by - H * (0.92 - Math.abs(u) * 0.5);
+          c.strokeStyle = `rgba(92,86,72,${0.10 + 0.22 * e})`;
+          c.lineWidth = 1.1 + 1.2 * e;
+          c.beginPath();
+          c.moveTo(x0, by - 2);
+          c.quadraticCurveTo(x0 + u * 6, (by + yTop) / 2, x0 + u * 10, yTop);
+          c.stroke();
+        }
+        c.restore();
+
+        // 轮廓
+        bodyPath();
+        c.strokeStyle = 'rgba(70,64,52,.35)';
+        c.lineWidth = 0.8;
+        c.stroke();
+
+        // 峰顶：越溶越小、越秃
+        const capR = 0.34 * (1 - 0.35 * e);
+        c.beginPath();
+        c.ellipse(bx - bw * 0.02, by - H * 0.99, bw * capR, bw * capR * 0.52, 0, 0, Math.PI * 2);
+        c.fillStyle = `rgba(${96 + Math.round(26 * hash(seed))},${146 + Math.round(26 * hash(seed + 5))},78,${0.92 - 0.35 * e})`;
+        c.fill();
+        // 山腰灌丛（越溶越少）
+        const shrubs = e < 0.7 ? 2 : 1;
+        for (let k = 0; k < shrubs; k++) {
+          const f = 0.42 + k * 0.26;
+          c.beginPath();
+          c.ellipse(bx - bw * (0.26 - k * 0.26), by - H * f, bw * 0.18, bw * 0.10, 0, 0, Math.PI * 2);
+          c.fillStyle = `rgba(80,120,60,${0.7 - 0.3 * e})`;
           c.fill();
         }
       }
