@@ -23,7 +23,7 @@
       hintRight: '栅格叠加分析'
     });
 
-    const on = { slope: true, river: false, land: false, result: false };
+    const on = { slope: false, river: false, land: false, result: false };
     let slopeMax = 18;         // 坡度阈值（度）
     let bufferR = 0.06;        // 距河流缓冲距离（相对）
     let viewMode = 'layers';   // layers | result
@@ -33,6 +33,8 @@
     let showLegend = true;
 
     const GX = 84, GY = 48;
+
+
 
     /* ---- 预计算地形与图层 ---- */
     const buildGrid = () => {
@@ -378,8 +380,70 @@
       }
 
       /* ---- 地图边框与点击 ---- */
-      /* ---- 顺坡流路：水从高处往低处走，箭头就是坡向 ---- */
+      /* ---- 北斗风格矢量底图：浅色地形 + 水域 + 主干道路 + 城区 ---- */
+      {
+        c.save();
+        c.beginPath();
+        c.rect(mx, my, mw, mh);
+        c.clip();
+        // 地形底色：低处淡绿、高处浅棕
+        for (let j = 0; j < GY; j++) {
+          for (let i = 0; i < GX; i++) {
+            const e0 = grid.elev[j * GX + i];
+            const r = Math.round(U.lerp(206, 232, 1 - e0));
+            const g2 = Math.round(U.lerp(222, 214, 1 - e0));
+            const b2 = Math.round(U.lerp(196, 176, 1 - e0));
+            c.fillStyle = `rgb(${r},${g2},${b2})`;
+            c.fillRect(mx + i * cellW, my + j * cellH, cellW + 0.6, cellH + 0.6);
+          }
+        }
+        // 水体：东侧伶仃洋 + 西侧西江
+        c.fillStyle = '#a8cfdd';
+        c.fillRect(mx + mw * 0.88, my, mw * 0.12, mh);
+        c.beginPath();
+        c.moveTo(mx + mw * 0.02, my);
+        c.bezierCurveTo(mx + mw * 0.10, my + mh * 0.3, mx + mw * 0.06, my + mh * 0.7, mx + mw * 0.09, my + mh);
+        c.lineTo(mx + mw * 0.04, my + mh);
+        c.bezierCurveTo(mx + mw * 0.01, my + mh * 0.7, mx + mw * 0.05, my + mh * 0.3, mx, my);
+        c.closePath();
+        c.fill();
+        // 岐江
+        c.strokeStyle = '#a8cfdd';
+        c.lineWidth = Math.max(2, mw * 0.008);
+        c.beginPath();
+        c.moveTo(mx + mw * 0.63, my + mh * 0.63);
+        c.quadraticCurveTo(mx + mw * 0.55, my + mh * 0.42, mx + mw * 0.36, my + mh * 0.3);
+        c.quadraticCurveTo(mx + mw * 0.2, my + mh * 0.27, mx + mw * 0.08, my + mh * 0.27);
+        c.stroke();
+        // 主干道路
+        c.strokeStyle = 'rgba(255,255,255,.85)';
+        c.lineWidth = Math.max(3, mw * 0.010);
+        c.beginPath();
+        c.moveTo(mx, my + mh * 0.34);
+        c.lineTo(mx + mw, my + mh * 0.30);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(mx + mw * 0.28, my);
+        c.lineTo(mx + mw * 0.34, my + mh);
+        c.stroke();
+        c.strokeStyle = 'rgba(240,180,90,.75)';
+        c.lineWidth = Math.max(1.6, mw * 0.005);
+        c.stroke();
+        // 城区色块
+        c.fillStyle = 'rgba(226,232,238,.85)';
+        c.beginPath();
+        c.ellipse(mx + mw * 0.58, my + mh * 0.50, mw * 0.055, mh * 0.045, 0, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.ellipse(mx + mw * 0.27, my + mh * 0.18, mw * 0.035, mh * 0.030, 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+
+      /* ---- 顺坡流路：水从高处往低处走，箭头就是坡向（只在看图时出现） ---- */
+      const anyLayer = on.river;
       c.save();
+      if (!anyLayer) { c.restore(); } else {
       c.strokeStyle = 'rgba(120,200,255,.42)';
       c.fillStyle = 'rgba(120,200,255,.55)';
       c.lineWidth = 1;
@@ -410,6 +474,7 @@
         }
       }
       c.restore();
+      }
 
       /* ---- 中山真实地名 ---- */
       const PLACES = [
