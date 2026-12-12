@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>地理交互探究平台 · 操作手册</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --ink2:#333; --grey:#5a6470; --line:#dfe6ec;
+    --accent:#0e7a99; --accent-soft:#eaf5f9; --gold:#8a5a00; --gold-bg:#fff7e8;
+  }
+  *{ box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+  body{
+    margin:0; background:#eef2f5; color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Source Han Sans SC",sans-serif;
+    font-size:16px; line-height:1.75; -webkit-font-smoothing:antialiased;
+  }
+  .page{ max-width:860px; margin:0 auto; background:#fff; padding:64px 72px 80px; box-shadow:0 2px 24px rgba(20,40,60,.08); }
+  @media (max-width:760px){ .page{ padding:34px 22px 48px; } }
+
+  /* 封面 */
+  .cover{ text-align:center; padding:26px 0 40px; border-bottom:1px solid var(--line); margin-bottom:40px; }
+  .cover .org{ color:var(--grey); font-size:14px; letter-spacing:.04em; }
+  .cover h1{ font-size:40px; margin:26px 0 6px; letter-spacing:.02em; }
+  .cover .doc{ color:var(--accent); font-size:22px; font-weight:700; letter-spacing:.32em; margin-bottom:12px; }
+  .cover .sub{ color:var(--grey); font-size:14px; }
+
+  h2{
+    font-size:22px; color:var(--accent); margin:46px 0 16px; padding-bottom:8px;
+    border-bottom:2px solid var(--accent); letter-spacing:.01em;
+  }
+  h3{ font-size:17px; margin:26px 0 10px; }
+  h4{ font-size:16px; margin:22px 0 8px; color:#0c2b3a; }
+  p{ margin:8px 0; }
+  a{ color:var(--accent); text-decoration:none; border-bottom:1px solid rgba(14,122,153,.35); }
+  a:hover{ border-bottom-color:var(--accent); }
+
+  table{ width:100%; border-collapse:collapse; margin:14px 0 18px; font-size:14.5px; }
+  th,td{ border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th{ background:var(--accent); color:#fff; font-weight:600; text-align:center; white-space:nowrap; }
+  tbody tr:nth-child(even){ background:#f8fbfc; }
+
+  ul{ margin:8px 0 8px 4px; padding-left:20px; }
+  li{ margin:4px 0; }
+
+  code{
+    font-family:"Cascadia Code","Consolas",monospace; font-size:.92em;
+    background:#f1f5f8; border:1px solid #e2e9ef; border-radius:4px; padding:1px 5px;
+  }
+
+  .tip{
+    background:var(--accent-soft); border-left:3px solid var(--accent);
+    padding:12px 16px; margin:14px 0; font-size:14.5px; color:#2a4a5a; border-radius:0 6px 6px 0;
+  }
+  .conclusion{
+    background:var(--gold-bg); border-left:3px solid #e0a83a;
+    padding:10px 14px; margin:10px 0 22px; color:var(--gold); font-size:14.5px; border-radius:0 6px 6px 0;
+  }
+  .conclusion b{ color:#6a4600; }
+
+  .faq{ margin:14px 0; }
+  .faq .q{ font-weight:700; margin-top:16px; }
+  .faq .a{ margin-left:20px; color:var(--ink2); font-size:15px; }
+
+  .toc{ background:#f8fbfc; border:1px solid var(--line); border-radius:8px; padding:16px 22px; margin:18px 0 6px; }
+  .toc ol{ margin:6px 0; padding-left:22px; }
+  .toc a{ border:none; }
+
+  .foot{ margin-top:56px; padding-top:20px; border-top:1px solid var(--line); text-align:center; color:var(--grey); font-size:13px; }
+
+  .print-btn{
+    position:fixed; right:22px; bottom:22px; z-index:9;
+    padding:11px 18px; border:none; border-radius:999px; cursor:pointer;
+    background:var(--accent); color:#fff; font-size:14px; font-family:inherit;
+    box-shadow:0 6px 20px rgba(14,122,153,.35);
+  }
+  .print-btn:hover{ background:#0b6079; }
+  @media print{
+    .print-btn{ display:none; }
+    body{ background:#fff; font-size:11pt; }
+    .page{ max-width:none; box-shadow:none; padding:0; }
+    h2{ page-break-after:avoid; break-after:avoid; }
+    h3,h4{ page-break-after:avoid; break-after:avoid; }
+    table,.tip,.conclusion{ page-break-inside:avoid; break-inside:avoid; }
+    .faq .q{ page-break-after:avoid; break-after:avoid; }
+    a{ color:var(--ink); border:none; }
+    @page{ size:A4; margin:20mm 18mm; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="cover">
+    <div class="org">中山市小榄中学（中山市外国语学校）· 2026—2027 学年 地理科创节</div>
+    <h1>地理交互探究平台</h1>
+    <div class="doc">操作手册</div>
+    <div class="sub">AI 赋能 · 地理科技创新与创意模型制作</div>
+  </header>
+
+  <table>
+    <thead><tr><th>项目</th><th>内容</th></tr></thead>
+    <tbody>
+      <tr><td>作品名称</td><td>地理科创节 · 交互探究平台</td></tr>
+      <tr><td>在线地址</td><td><a href="https://zhouzihaolucky77-svg.github.io/geo-festival/">zhouzihaolucky77-svg.github.io/geo-festival/</a></td></tr>
+      <tr><td>适用对象</td><td>高一、高二学生；地理教师课堂演示</td></tr>
+      <tr><td>模型数量</td><td>12 个交互模型 / 4 大知识板块</td></tr>
+      <tr><td>运行环境</td><td>任意现代浏览器；手机、平板、电脑通用；支持完全离线</td></tr>
+      <tr><td>网站开发者</td><td>周子豪（高一六班）</td></tr>
+      <tr><td>指导教师</td><td>周傲雪（地理备课组）</td></tr>
+      <tr><td>AI 协作</td><td>DeepSeek（代码生成、问题排查、文案建议）</td></tr>
+      <tr><td>文档版本</td><td>v2.0 · 2026 年 12 月</td></tr>
+    </tbody>
+  </table>
+
+  <nav class="toc">
+    <strong>目录</strong>
+    <ol>
+      <li><a href="#s1">三分钟上手</a></li>
+      <li><a href="#s2">平台结构</a></li>
+      <li><a href="#s3">12 个模型逐个讲</a></li>
+      <li><a href="#s4">课堂怎么用</a></li>
+      <li><a href="#s5">常见问题</a></li>
+      <li><a href="#s6">技术说明与素材来源</a></li>
+    </ol>
+  </nav>
+
+  <!-- ================= 一 ================= -->
+  <h2 id="s1">一、三分钟上手</h2>
+  <p>如果你只想尽快用起来，看完这一章就够了。</p>
+
+  <h3>1.1 打开平台</h3>
+  <table>
+    <thead><tr><th>方式</th><th>操作</th><th>适合场景</th></tr></thead>
+    <tbody>
+      <tr><td>在线访问</td><td>浏览器打开上方网址，建议按 <code>Ctrl+Shift+R</code> 强刷一次</td><td>课堂投屏、手机扫码</td></tr>
+      <tr><td>离线单文件</td><td>双击 <code>dist/index.html</code>（约 1.5 MB，已内嵌全部素材）</td><td>考场、断网、U 盘拷贝</td></tr>
+      <tr><td>本地起服务</td><td>运行 <code>node _tools/static-server.mjs</code>，访问 <code>127.0.0.1:8123</code></td><td>开发调试</td></tr>
+    </tbody>
+  </table>
+
+  <h3>1.2 三种最常用的操作</h3>
+  <ul>
+    <li><b>转动视角</b>：在画面上按住并拖动（手机是单指滑）。松手后会有一点惯性滑行。</li>
+    <li><b>缩放画面</b>：按住 <code>Ctrl</code> 再滚鼠标滚轮；手机上两指张合；也可以用下方的缩放滑块。</li>
+    <li><b>回到初始视角</b>：在画面上双击，或按键盘 <code>R</code> 键。</li>
+  </ul>
+  <div class="tip">⚠️ <b>重要</b>：普通滚动鼠标滚轮是<b>滚动网页</b>，不会缩放模型。只有按住 <code>Ctrl</code> 时滚轮才用于缩放——这样鼠标停在画面上时依然可以正常翻页。</div>
+
+  <h3>1.3 键盘快捷键（3D 模型通用）</h3>
+  <table>
+    <thead><tr><th>按键</th><th>作用</th><th>按键</th><th>作用</th></tr></thead>
+    <tbody>
+      <tr><td><code>←</code> / <code>→</code></td><td>左右旋转视角</td><td><code>+</code> / <code>−</code></td><td>放大 / 缩小</td></tr>
+      <tr><td><code>↑</code> / <code>↓</code></td><td>上下俯仰视角</td><td><code>R</code></td><td>重置视角</td></tr>
+      <tr><td>双击画面</td><td>重置视角</td><td><code>Esc</code></td><td>关闭弹窗</td></tr>
+    </tbody>
+  </table>
+
+  <!-- ================= 二 ================= -->
+  <h2 id="s2">二、平台结构</h2>
+
+  <h3>2.1 四个页面</h3>
+  <table>
+    <thead><tr><th>页面</th><th>路径</th><th>里面有什么</th></tr></thead>
+    <tbody>
+      <tr><td>首页</td><td><code>#/</code></td><td>平台介绍、四个知识板块的模型入口、创作团队署名</td></tr>
+      <tr><td>全部模型</td><td><code>#/models</code></td><td>12 个模型卡片（带真实预览图），可按板块筛选</td></tr>
+      <tr><td>素材与工具</td><td><code>#/credits</code></td><td>素材来源与许可、技术实现、AI 协作分工、版本记录</td></tr>
+      <tr><td>关于</td><td><code>#/about</code></td><td>作品说明、创作团队、使用建议</td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.2 四个知识板块</h3>
+  <table>
+    <thead><tr><th>板块</th><th>模型</th><th>对应教材主线</th></tr></thead>
+    <tbody>
+      <tr><td>地球在宇宙中</td><td>地球公转与四季、太阳系与天体系统、地球圈层结构</td><td>必修一 第一章</td></tr>
+      <tr><td>大气与水</td><td>大气的垂直分层、热力环流、三圈环流与气压带、世界洋流分布</td><td>必修一 第二、三章</td></tr>
+      <tr><td>地貌与岩石圈</td><td>岩石圈物质循环、等高线与地形、喀斯特地貌演化</td><td>必修一 第四章</td></tr>
+      <tr><td>人文与地理技术</td><td>区位因素分析、GIS 图层叠加分析</td><td>必修二 / 选择性必修</td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.3 一个模型页的构成</h3>
+  <p>每个模型页从上到下依次是：<b>标题与说明 → 操作提示条 → 交互画布 → 控制区 → 数据读数 → 结论卡片 → 上一个 / 下一个模型</b>。</p>
+  <p>其中控制区含滑块（可点 <code>−</code> / <code>+</code> 微调）、分段按钮与开关；数据读数实时显示关键数值，便于提问与记录；结论卡片用一句话点出这个模型要说明的地理原理。</p>
+
+  <!-- ================= 三 ================= -->
+  <h2 id="s3">三、12 个模型逐个讲</h2>
+  <p>每个模型按「做什么 → 怎么玩 → 看什么 → 结论」四步给。建议课堂上每页 3–6 分钟。</p>
+
+  <h3>01 地球公转与四季（六分钟）</h3>
+  <p><b>做什么</b>：把黄赤交角、直射点移动、昼夜长短、正午太阳高度放进同一个画面。</p>
+  <p><b>怎么玩</b>：拖动「日期」滑块，或直接点画布左右两侧；再拖动「纬度」滑块换观测点；可切换北半球 / 南半球视角。</p>
+  <p><b>看什么</b>：左边轨道上是地球绕日位置，右边是同一时刻地球受光示意：地轴始终倾斜指向同一方向，因此直射点在南北回归线之间往返；下方正午太阳高度与影子长度同步变化。</p>
+  <div class="conclusion">一句话结论：四季的根本原因是<b>地轴倾斜</b>导致太阳直射点南北移动，不是日地距离变化。</div>
+
+  <h3>02 太阳系与天体系统（四分钟）</h3>
+  <p><b>做什么</b>：以压缩尺度还原八大行星的轨道与公转周期。</p>
+  <p><b>怎么玩</b>：拖动旋转视角、滚轮或滑块缩放、调节「时间流速」；点「聚焦行星」或直接点行星查看资料；可切换「真实距离比例」。</p>
+  <p><b>看什么</b>：行星按真实顺序排列，土星带环；打开「真实距离比例」后，内行星会挤在太阳附近——这正是真实的太阳系比例。</p>
+  <div class="conclusion">一句话结论：离太阳越远的行星公转周期越长，直观体现<b>开普勒第三定律</b>（P² ∝ a³）。</div>
+
+  <h3>03 地球圈层结构（五分钟）</h3>
+  <p><b>做什么</b>：三维剖切地球，从外到内看地壳、地幔、外核、内核。</p>
+  <p><b>怎么玩</b>：拖动旋转、滚轮缩放、拖动「剖切角度」；点击圈层或上方按钮切换选中；右侧「地震波速度剖面」可拖动深度指针。</p>
+  <p><b>看什么</b>：剖面图里岩层自外向内颜色变深；右侧曲线在 2900 km 处 P 波骤降、S 波归零——这说明外核是液态。下方读数显示该深度的温度、P 波、S 波速度与物质状态。</p>
+  <div class="conclusion">一句话结论：人类无法进入地球内部，地核靠<b>地震波</b>「听」出来：S 波无法穿过液态外核。</div>
+
+  <h3>04 大气的垂直分层（四分钟）</h3>
+  <p><b>做什么</b>：从地面到 100 km，看气温曲线出现三次方向变化。</p>
+  <p><b>怎么玩</b>：在剖面图上拖动高度指针，或拖动下方滑块；点击色带查看该层详情。</p>
+  <p><b>看什么</b>：气温曲线在 12 km 与 50 km 附近两次折返，划分出对流层、平流层、中间层、热层；右侧卡片给出该层的气温、气压、人类活动与典型现象。</p>
+  <div class="conclusion">一句话结论：<b>平流层</b>气温随高度升高（稳定、气流平稳），所以客机巡航选择平流层。</div>
+
+  <h3>05 热力环流（五分钟）</h3>
+  <p><b>做什么</b>：加热一块地面，看空气自己转起来。</p>
+  <p><b>怎么玩</b>：拖动热源与冷源的位置，或调节温差；观察垂直箭头与水平箭头如何形成闭合环流；可切换到海陆风、城市风情境。</p>
+  <p><b>看什么</b>：地面受热处空气上升、近地面形成低压；冷却处下沉、近地面形成高压；高空气压分布与近地面相反，箭头最终闭合成环。</p>
+  <div class="conclusion">一句话结论：顺序不能颠倒——<b>受热不均 → 垂直运动 → 同一水平面产生气压差 → 水平运动</b>。</div>
+
+  <h3>06 三圈环流与气压带（五分钟）</h3>
+  <p><b>做什么</b>：在可旋转的 3D 地球上，一次看全七个气压带、六个风带与三圈环流。</p>
+  <p><b>怎么玩</b>：拖动地球旋转（右上角显示「视角：自动旋转」或「视角：手动」）；点环流圈切换高亮；拖动「云层移动速度」看云带随风漂移；点右上角标签可恢复自动旋转。</p>
+  <p><b>看什么</b>：地球表面画出七条气压带与六条风带，箭头表示风向；云带按纬度分带反向漂移——相邻云带反向，正是风带边界。</p>
+  <div class="conclusion">一句话结论：七个气压带、六个风带是<b>冷热不均 + 地转偏向力</b>的结果，并随太阳直射点南北移动。</div>
+
+  <h3>07 世界洋流分布（五分钟）</h3>
+  <p><b>做什么</b>：让粒子顺着洋流跑一遍太平洋与大西洋。</p>
+  <p><b>怎么玩</b>：点击任意洋流高亮并查看性质；拖动地图可左右平移；可切换显示暖流 / 寒流。</p>
+  <p><b>看什么</b>：底图是真实卫星地表，暖流用暖色、寒流用冷色；粒子沿流线运动，能看出洋流的闭合规律。</p>
+  <div class="conclusion">一句话结论：寒流降温减湿、暖流增温增湿：秘鲁寒流造就阿塔卡马沙漠，北大西洋暖流让北欧港口终年不冻。</div>
+
+  <h3>08 岩石圈物质循环（五分钟）</h3>
+  <p><b>做什么</b>：岩浆、沉积岩、变质岩之间怎么转换。</p>
+  <p><b>怎么玩</b>：点击任意岩石类型查看成因与代表岩石；点击箭头追踪一条完整路径。</p>
+  <p><b>看什么</b>：四个节点连成闭环，每条箭头标注了转化方式（冷却凝固、外力作用、变质作用、重熔再生），箭头上的粒子表示物质流动方向。</p>
+  <div class="conclusion">一句话结论：三大类岩石可以相互转化；动力来自<b>地球内部热能</b>与<b>外部太阳能</b>。</div>
+
+  <h3>09 等高线与地形（六分钟）</h3>
+  <p><b>做什么</b>：三维地形上，等高线即时重算。</p>
+  <p><b>怎么玩</b>：拖动山峰移动位置；拖动滑块改变山峰高度与等高距；旋转视角从侧面看高低起伏。</p>
+  <p><b>看什么</b>：等高线随地形实时重算——密集处坡陡、稀疏处坡缓；山谷处等高线向高处凸出，山脊处向低处凸出。</p>
+  <div class="conclusion">一句话结论：等高线越密坡越陡，重合处是陡崖；判断山谷与山脊，看<b>等高线的凸出方向</b>。</div>
+
+  <h3>10 喀斯特地貌演化（五分钟）</h3>
+  <p><b>做什么</b>：用时间滑块倒放百万年的溶蚀过程。</p>
+  <p><b>怎么玩</b>：拖动「演化进度」滑块或点「播放」；调节「降水强度」（小雨 / 中雨 / 大雨 / 暴雨）；可开关地下溶洞与地貌标注。</p>
+  <p><b>看什么</b>：地表从平整高原被溶蚀出漏斗，漏斗加深出现落水洞，地下形成溶洞与暗河，最终崩塌成峰丛峰林、再被侵蚀为残丘与溶蚀平原。</p>
+  <div class="conclusion">一句话结论：喀斯特需要两个条件——<b>可溶性岩石（石灰岩）+ 流水的溶蚀作用</b>。</div>
+
+  <h3>11 区位因素分析（六分钟）</h3>
+  <p><b>做什么</b>：给工厂选址：每一个权重都会改变答案。</p>
+  <p><b>怎么玩</b>：拖动交通、市场、劳动力、动力原料、环境等权重滑块；点击地图任意位置查看该点各项得分。</p>
+  <p><b>看什么</b>：地图按综合得分着色：金色高分区会随权重变化而迁移；最优区位标记（金色圆环）实时移动。</p>
+  <div class="conclusion">一句话结论：没有绝对最优的区位，只有<b>在给定权重下</b>的最优。</div>
+
+  <h3>12 GIS 图层叠加分析（六分钟）</h3>
+  <p><b>做什么</b>：三层数据叠在一起，就变成了决策依据。</p>
+  <p><b>怎么玩</b>：依次点开坡度、水系、土地覆盖三个图层，最后打开「叠加结果」；点击地图任意格点查看是否适合建水库。</p>
+  <p><b>看什么</b>：红色是陡坡（不宜）、黄色是适宜带（沿河、平缓）、灰色是城区（要避开）、金色圆环是推荐坝址——它是三个条件同时满足的格点。</p>
+  <div class="conclusion">一句话结论：GIS 的核心是<b>分层</b>与<b>叠加</b>：把复杂决策拆成若干单因素图层，再求交集。</div>
+
+  <!-- ================= 四 ================= -->
+  <h2 id="s4">四、课堂怎么用</h2>
+
+  <h3>4.1 三种用法</h3>
+  <table>
+    <thead><tr><th>用法</th><th>时长</th><th>做法</th></tr></thead>
+    <tbody>
+      <tr><td>导入</td><td>3 分钟</td><td>用一个模型抛问题：先让学生猜，再拖动滑块验证，最后点出结论卡片。</td></tr>
+      <tr><td>探究</td><td>10–15 分钟</td><td>分组，每组负责一个模型，记录改变某个变量后结果会怎样，再汇报。</td></tr>
+      <tr><td>复习</td><td>5 分钟 / 个</td><td>关掉文字，只看画面与读数，让学生说出对应的地理概念。</td></tr>
+    </tbody>
+  </table>
+
+  <h3>4.2 建议的问题链</h3>
+  <ul>
+    <li><b>地球公转与四季</b>：如果把地轴倾角改成 0°，四季还在吗？先猜，再改滑块验证。</li>
+    <li><b>三圈环流</b>：为什么相邻两条风带的风向相反？（提示：地转偏向力与气压带的位置关系）</li>
+    <li><b>喀斯特</b>：把降水强度调到最小，演化还会发生吗？为什么？</li>
+    <li><b>区位分析</b>：把环境权重拉到最高，最优区位跑到哪里去了？这说明什么？</li>
+    <li><b>GIS</b>：如果只打开两个图层，推荐坝址会变吗？为什么必须三个都满足？</li>
+  </ul>
+
+  <h3>4.3 板书与记录</h3>
+  <p>每个模型下方都有<b>数据读数</b>区，可以直接把数值抄到学案上；<b>结论卡片</b>可以当作课堂小结的一句话。</p>
+
+  <!-- ================= 五 ================= -->
+  <h2 id="s5">五、常见问题</h2>
+  <div class="faq">
+    <div class="q">Q1 打开后画面是空白的？</div>
+    <div class="a">多数是浏览器缓存了旧版本。按 <code>Ctrl+Shift+R</code> 强制刷新；手机可在浏览器设置里清除该站点数据。</div>
+
+    <div class="q">Q2 为什么滚轮不能缩放？</div>
+    <div class="a">这是刻意设计：普通滚轮用来滚动网页，避免鼠标停在画面上时页面滚不动。要缩放请按住 <code>Ctrl</code> 再滚，或者用下方的缩放滑块、手机双指张合。</div>
+
+    <div class="q">Q3 拖动地球没有反应？</div>
+    <div class="a">先确认手指或鼠标确实按在画面上（不要按在下方控制区）。若在手机上仍不行，请把设备与浏览器型号反馈给作者；桌面端可尝试按 <code>R</code> 键重置后再拖。</div>
+
+    <div class="q">Q4 三圈环流不动了？</div>
+    <div class="a">你拖动过画面，视角切换成了手动。点画面右上角「视角：手动（点此恢复）」标签即可恢复自动旋转，或双击画面重置。</div>
+
+    <div class="q">Q5 手机上字太小、画面挤？</div>
+    <div class="a">平台已做响应式，但模型画布在窄屏上会比较小。建议横屏使用，或从「全部模型」页进入后全屏查看。</div>
+
+    <div class="q">Q6 能不能不联网用？</div>
+    <div class="a">可以。使用项目里的 <code>dist/index.html</code> 单文件版（约 1.5 MB），双击即可离线运行，素材全部内嵌。</div>
+
+    <div class="q">Q7 数据准不准？</div>
+    <div class="a">模型中的尺度、比例与速度是教学示意性的简化。例如太阳系的行星大小做了压缩，否则地球只有 0.2 像素。数值趋势与地理原理是准确的，但不作为测量依据。</div>
+
+    <div class="q">Q8 素材可以商用吗？</div>
+    <div class="a">地球贴图来自 NASA（公有领域），行星贴图来自 Solar System Scope（CC BY 4.0，需署名），海岸线来自 Natural Earth（公有领域）。详见「素材与工具」页。</div>
+
+    <div class="q">Q9 可以修改后自己用吗？</div>
+    <div class="a">可以。项目是纯静态的 HTML / CSS / JavaScript，无构建、无依赖，直接改源码即可；但公开发布时请保留「素材与工具」页的署名信息。</div>
+
+    <div class="q">Q10 发现 bug 怎么反馈？</div>
+    <div class="a">记录三件事：哪个模型、什么设备与浏览器、具体现象（最好带截图），反馈给作者即可。</div>
+  </div>
+
+  <!-- ================= 六 ================= -->
+  <h2 id="s6">六、技术说明与素材来源</h2>
+
+  <h3>6.1 零依赖</h3>
+  <p>整个平台没有使用任何框架、CDN 或第三方运行时，全部为原生 HTML + CSS + JavaScript，用 Canvas 2D 绘制。因此可以离线运行，也可以直接双击 HTML 文件打开。</p>
+
+  <h3>6.2 自研的几项技术</h3>
+  <table>
+    <thead><tr><th>技术</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>3D 渲染内核</td><td>自写透视投影与球坐标相机，含背面剔除、画家算法深度排序、朗伯光照</td></tr>
+      <tr><td>写实地球</td><td>等经纬贴图预烘焙 + 逐像素射线求交查找表，每帧只做采样，可稳定 60 FPS</td></tr>
+      <tr><td>云层与风带</td><td>各向异性噪声生成云带，按纬度反向漂移，使风带边界肉眼可见</td></tr>
+      <tr><td>三维地形</td><td>分形噪声高程场 + marching squares 提取等值线，拖动山峰实时重算</td></tr>
+      <tr><td>氛围层</td><td>全站星空与流星雨背景，30 帧限速，切到后台自动暂停</td></tr>
+    </tbody>
+  </table>
+
+  <h3>6.3 素材与许可</h3>
+  <table>
+    <thead><tr><th>素材</th><th>来源</th><th>许可</th></tr></thead>
+    <tbody>
+      <tr><td>地球地表贴图</td><td>NASA Blue Marble（经 three.js 示例整理）</td><td>公有领域</td></tr>
+      <tr><td>行星表面贴图</td><td>Solar System Scope</td><td>CC BY 4.0</td></tr>
+      <tr><td>大陆海岸线</td><td>Natural Earth 1:110m</td><td>公有领域</td></tr>
+      <tr><td>其余全部图形</td><td>本项目 Canvas 实时绘制 / 手绘 SVG</td><td>本项目原创</td></tr>
+    </tbody>
+  </table>
+
+  <h3>6.4 AI 协作说明</h3>
+  <p>DeepSeek 参与了代码生成、问题排查与文案建议；12 个模型的知识点梳理、交互方式选择、地理原理与数值审核、多设备实测均由作者完成。AI 产出均经人工核对后采用。</p>
+
+  <div class="foot">
+    本手册随平台版本更新，最新版本见「素材与工具」页<br>
+    中山市小榄中学（中山市外国语学校）· 地理科创节 2026—2027 学年
+  </div>
+
+</div>
+<button class="print-btn" onclick="window.print()">打印 / 另存为 PDF</button>
+</body>
+</html>
