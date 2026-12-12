@@ -10359,6 +10359,22 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     }
   ];
 
+  // 同一档生产方式下，不同行业还会再掰一次权重
+  const INDUSTRY = [
+    { id: 'food', name: '面包厂', mod: { trans: 1.15, market: 1.75, labor: 0.85, energy: 0.90, env: 0.75, tech: 0.70, cluster: 0.90 },
+      note: '产品轻、保质期短，市场压倒一切，往城里挤。' },
+    { id: 'textile', name: '纺织服装', mod: { trans: 1.10, market: 1.00, labor: 1.70, energy: 1.00, env: 1.15, tech: 0.70, cluster: 1.25 },
+      note: '劳动力成本是命门，配套辅料要近。' },
+    { id: 'steel', name: '钢铁冶炼', mod: { trans: 1.45, market: 1.00, labor: 0.85, energy: 1.65, env: 1.55, tech: 1.05, cluster: 1.10 },
+      note: '吃电吃矿，运输量大，环保卡得最死。' },
+    { id: 'mine', name: '矿场（采掘）', mod: { trans: 1.30, market: 0.45, labor: 1.10, energy: 1.95, env: 1.25, tech: 0.70, cluster: 0.80 },
+      note: '矿在哪就只能在哪，市场几乎不影响选址。' },
+    { id: 'chip', name: '芯片厂', mod: { trans: 1.00, market: 1.10, labor: 0.60, energy: 1.15, env: 1.40, tech: 1.95, cluster: 1.55 },
+      note: '拼人才、拼净化环境、拼上下游配套。' },
+    { id: 'auto', name: '汽车装配', mod: { trans: 1.40, market: 1.20, labor: 1.00, energy: 1.20, env: 1.00, tech: 1.10, cluster: 1.70 },
+      note: '零部件半径就是成本，主机厂带一片配套。' }
+  ];
+
   // 同一类工厂，不同年代各要素的分量也在变
   const ERA = {
     trans: [0.70, 1.30],
@@ -10385,16 +10401,18 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     });
 
     let archIdx = 0;
+    let indIdx = 0;
     let yearU = 0.55;                 // 0 = 1950 年，1 = 2025 年
     let weights = {};
 
     // 权重 = 该类型的基础结构 × 该年代各要素的分量，然后归一化（合计恒为 1）
     const computeWeights = () => {
       const base = ARCH[archIdx].base;
+      const mod = INDUSTRY[indIdx].mod;
       const raw = {};
       let sum = 0;
       for (const f of FACTORS) {
-        const v = Math.max(0.02, (base[f.key] || 0.1) * eraMul(f.key, yearU));
+        const v = Math.max(0.02, (base[f.key] || 0.1) * eraMul(f.key, yearU) * (mod[f.key] || 1));
         raw[f.key] = v;
         sum += v;
       }
@@ -10775,6 +10793,20 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     });
     ctrls.append(archSeg.el);
 
+    const indSeg = U.segmented({
+      label: '具体行业', accent,
+      options: INDUSTRY.map((a) => ({ label: a.name })),
+      value: 0,
+      onChange: (i) => {
+        indIdx = i;
+        weights = computeWeights();
+        refreshSliders();
+        best = findBest();
+        update();
+      }
+    });
+    ctrls.append(indSeg.el);
+
     const eraRow = U.slider({
       label: '发展年代', min: 0, max: 1, step: 0.01, value: yearU,
       format: (v) => String(Math.round(1950 + v * 75)) + ' 年',
@@ -10824,7 +10856,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       const ns = dy < -0.08 ? '北' : dy > 0.08 ? '南' : '';
       const ew = dx < -0.08 ? '西' : dx > 0.08 ? '东' : '';
       ro.set('pos', (ew + ns || '城市附近') + '侧');
-      ro.set('type', ARCH[archIdx].name + ' · ' + Math.round(1950 + yearU * 75) + '年');
+      ro.set('type', INDUSTRY[indIdx].name + ' · ' + ARCH[archIdx].name + ' · ' + Math.round(1950 + yearU * 75) + '年');
       let sw = 0;
       for (const f of FACTORS) sw += weights[f.key];
       ro.set('sum', Math.round(sw * 100) + '%');
@@ -10832,7 +10864,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       let dom = FACTORS[0], dv = -1;
       for (const f of FACTORS) if (weights[f.key] > dv) { dv = weights[f.key]; dom = f; }
       ro.set('dom', dom.name);
-      noteEl.textContent = ARCH[archIdx].note +
+      noteEl.textContent = ARCH[archIdx].note + INDUSTRY[indIdx].note +
         ' 权重不是拍脑袋定的，它由"什么厂子 + 什么年代"共同决定：同样是工厂，1950 年拼的是劳动力和原料，' +
         '2025 年拼的是技术、供应链和环境容量。所有因素的权重加起来恒等于 100%，' +
         '拖动任意一条，其余会自动按比例让位——一个因素变重要，别的必然变次要。';
@@ -10876,7 +10908,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       hintRight: '栅格叠加分析'
     });
 
-    const on = { slope: true, river: false, land: false, result: false };
+    const on = { slope: false, river: false, land: false, result: false };
     let slopeMax = 18;         // 坡度阈值（度）
     let bufferR = 0.06;        // 距河流缓冲距离（相对）
     let viewMode = 'layers';   // layers | result
@@ -10886,6 +10918,8 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     let showLegend = true;
 
     const GX = 84, GY = 48;
+
+
 
     /* ---- 预计算地形与图层 ---- */
     const buildGrid = () => {
@@ -11231,8 +11265,70 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       }
 
       /* ---- 地图边框与点击 ---- */
-      /* ---- 顺坡流路：水从高处往低处走，箭头就是坡向 ---- */
+      /* ---- 北斗风格矢量底图：浅色地形 + 水域 + 主干道路 + 城区 ---- */
+      {
+        c.save();
+        c.beginPath();
+        c.rect(mx, my, mw, mh);
+        c.clip();
+        // 地形底色：低处淡绿、高处浅棕
+        for (let j = 0; j < GY; j++) {
+          for (let i = 0; i < GX; i++) {
+            const e0 = grid.elev[j * GX + i];
+            const r = Math.round(U.lerp(206, 232, 1 - e0));
+            const g2 = Math.round(U.lerp(222, 214, 1 - e0));
+            const b2 = Math.round(U.lerp(196, 176, 1 - e0));
+            c.fillStyle = `rgb(${r},${g2},${b2})`;
+            c.fillRect(mx + i * cellW, my + j * cellH, cellW + 0.6, cellH + 0.6);
+          }
+        }
+        // 水体：东侧伶仃洋 + 西侧西江
+        c.fillStyle = '#a8cfdd';
+        c.fillRect(mx + mw * 0.88, my, mw * 0.12, mh);
+        c.beginPath();
+        c.moveTo(mx + mw * 0.02, my);
+        c.bezierCurveTo(mx + mw * 0.10, my + mh * 0.3, mx + mw * 0.06, my + mh * 0.7, mx + mw * 0.09, my + mh);
+        c.lineTo(mx + mw * 0.04, my + mh);
+        c.bezierCurveTo(mx + mw * 0.01, my + mh * 0.7, mx + mw * 0.05, my + mh * 0.3, mx, my);
+        c.closePath();
+        c.fill();
+        // 岐江
+        c.strokeStyle = '#a8cfdd';
+        c.lineWidth = Math.max(2, mw * 0.008);
+        c.beginPath();
+        c.moveTo(mx + mw * 0.63, my + mh * 0.63);
+        c.quadraticCurveTo(mx + mw * 0.55, my + mh * 0.42, mx + mw * 0.36, my + mh * 0.3);
+        c.quadraticCurveTo(mx + mw * 0.2, my + mh * 0.27, mx + mw * 0.08, my + mh * 0.27);
+        c.stroke();
+        // 主干道路
+        c.strokeStyle = 'rgba(255,255,255,.85)';
+        c.lineWidth = Math.max(3, mw * 0.010);
+        c.beginPath();
+        c.moveTo(mx, my + mh * 0.34);
+        c.lineTo(mx + mw, my + mh * 0.30);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(mx + mw * 0.28, my);
+        c.lineTo(mx + mw * 0.34, my + mh);
+        c.stroke();
+        c.strokeStyle = 'rgba(240,180,90,.75)';
+        c.lineWidth = Math.max(1.6, mw * 0.005);
+        c.stroke();
+        // 城区色块
+        c.fillStyle = 'rgba(226,232,238,.85)';
+        c.beginPath();
+        c.ellipse(mx + mw * 0.58, my + mh * 0.50, mw * 0.055, mh * 0.045, 0, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.ellipse(mx + mw * 0.27, my + mh * 0.18, mw * 0.035, mh * 0.030, 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+
+      /* ---- 顺坡流路：水从高处往低处走，箭头就是坡向（只在看图时出现） ---- */
+      const anyLayer = on.river;
       c.save();
+      if (!anyLayer) { c.restore(); } else {
       c.strokeStyle = 'rgba(120,200,255,.42)';
       c.fillStyle = 'rgba(120,200,255,.55)';
       c.lineWidth = 1;
@@ -11263,6 +11359,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
         }
       }
       c.restore();
+      }
 
       /* ---- 中山真实地名 ---- */
       const PLACES = [
