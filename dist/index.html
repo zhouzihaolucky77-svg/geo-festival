@@ -7237,6 +7237,17 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
         // 高空气压与近地面相反：上升处高空为高压
         pressureLabel(c, rising ? xL : xR, yTop + 10, '低压', '#60a5fa', narrow);
         pressureLabel(c, rising ? xR : xL, yTop + 10, '高压', '#f87171', narrow);
+
+        // 高空风：由高空高压吹向高空低压（与近地面相反）
+        if (yBot > yTop + 90) {
+          const yA = yTop + 46;
+          const fromRight = rising;   // 右侧上升 → 高空右侧高压 → 风从右往左
+          U.arrow(c, fromRight ? xR - 70 : xL + 70, yA, fromRight ? xL + 70 : xR - 70, yA,
+            'rgba(200,225,255,.45)', 1.4, 6);
+          U.text(c, '高空风：高压 → 低压', w * 0.5, yA + 17, {
+            size: 9.5, align: 'center', color: 'rgba(190,215,250,.8)'
+          });
+        }
       }
 
       /* ---- 顶部标题 ---- */
