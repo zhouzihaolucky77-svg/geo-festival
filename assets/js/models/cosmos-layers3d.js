@@ -396,20 +396,30 @@
         // 标签沿子午线错开：地壳/地幔在上，外核/内核往下拉，避免叠在一起
         const latPick = [62, 8, -50, -84][li] ?? 0;
         const p = E.latLonToPoint(latPick, cutStart + 6, midR);
-        const q = T.project(cm, p, w, h);
-        if (!q.on) return;
+        const anchor = T.project(cm, p, w, h);
+        if (!anchor.on) return;
+        // 内核半径小、投影落在球心附近，标签必然和外核挤；挪到球外右下角再拉回来
+        const isInner = L.id === 'inner';
+        const q = isInner
+          ? { x: c0s.x + silR * 0.95, y: c0s.y + silR * 0.66, on: true }
+          : anchor;
         const isSel = selected === L.id;
         c.save();
         c.strokeStyle = isSel ? '#fff' : U.rgba(L.color, 0.85);
         c.lineWidth = isSel ? 1.6 : 1;
         c.beginPath();
-        const dx = 22 + li * 26;      // 越靠内的层，引线越长，标签才不叠
-        c.moveTo(q.x, q.y);
-        c.lineTo(q.x + dx * 0.5, q.y - 8);
-        c.lineTo(q.x + dx, q.y - 8);
+        const dx = 22 + li * 22;      // 越靠内的层，引线越长，标签才不叠
+        c.moveTo(anchor.x, anchor.y);
+        if (isInner) {
+          c.lineTo(q.x - 30, q.y + 7);
+          c.lineTo(q.x - 8, q.y + 7);
+        } else {
+          c.lineTo(q.x + dx * 0.5, q.y - 8);
+          c.lineTo(q.x + dx, q.y - 8);
+        }
         c.stroke();
         c.restore();
-        U.text(c, L.name, q.x + dx + 6, q.y - 9, {
+        U.text(c, L.name, isInner ? q.x : q.x + dx + 6, isInner ? q.y + 7 : q.y - 9, {
           size: isSel ? 11 : 9.5, weight: isSel ? 700 : 500,
           color: isSel ? '#fff' : 'rgba(235,242,255,.88)', shadow: 4
         });
@@ -437,8 +447,8 @@
       c.stroke();
       c.restore();
       U.text(c, L.name + '  ' + L.en, 28, h - 84, { size: 13, weight: 800, color: '#fff' });
-      U.text(c, '注：地壳真实厚度仅占半径 0.5%，图中已放大以便观察', 28, h - 48, {
-        size: 8.6, color: 'rgba(150,175,205,.72)'
+      U.text(c, '注：地壳真实厚度仅占半径 0.5%，图中已放大以便观察', sceneW - 18, 26, {
+        size: 8.6, align: 'right', color: 'rgba(150,175,205,.72)'
       });
       U.text(c, L.depth, 28, h - 66, { size: 9.6, color: 'rgba(190,210,238,.85)', family: 'ui-monospace, monospace' });
       U.text(c, L.state, 28, h - 50, { size: 9.6, color: U.rgba(L.color, 0.95) });
