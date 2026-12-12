@@ -2324,11 +2324,11 @@ window.GEO.models = [
     cat: 'cosmos',
     title: '地球圈层结构',
     subtitle: '三维剖切，转动地球看内部圈层',
-    desc: '3D 球体剖切：拖动旋转、调整剖切角度，从任意方向观察地壳、地幔、外核与内核，点击圈层查看状态与成分。',
+    desc: '3D 球体剖切：拖动旋转、调整剖切角度，从任意方向观察地壳、地幔、外核与内核，右侧速度剖面按 PREM 模型实测值绘制。',
     tag: '圈层结构',
     minutes: 5,
     accent: '#f0a020',
-    insight: '外核是液态，S 波（横波）无法通过，这是人类“看见”地核内部最重要的证据之一。'
+    insight: '三条跳变就是划分圈层的依据：莫霍面（33 km）P 波 6.9→8.1、古登堡面（2900 km）P 波 13.7→8.1 且 S 波归零、莱曼面（5150 km）S 波重新出现——最后这一跳说明内核又变回了固态。'
   },
   {
     id: 'atmos-layers',
@@ -5756,19 +5756,53 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     }
   ];
 
-  /* 地震波速度（示意，近似真实分布） */
-  const vpAt = (d) => {
-    if (d < 33) return 6.0;
-    if (d < 2900) return 8.0 + ((d - 33) / (2900 - 33)) * 5.7;
-    if (d < 5150) return 13.7 - ((d - 2900) / (5150 - 2900)) * 5.7;
-    return 8.0 + ((d - 5150) / (6371 - 5150)) * 3.0;
+  /* 地震波速度：PREM 地球模型（Dziewonski & Anderson, 1981）的离散采样值。
+     形态与人教版必修一「地震波传播速度与地球内部圈层」示意图一致：
+       · 33 km   莫霍面   P 6.9 → 8.1  S 3.9 → 4.5（地壳/地幔分界）
+       · 2900 km 古登堡面 P 13.7 → 8.1 S 7.26 → 0 （外核液态，横波不能通过）
+       · 5150 km 莱曼面   P 10.4 → 11.0 S 0 → 3.5 （内核固态，横波重新出现）
+     同一深度连写两行 = 该不连续面两侧的跳变，画图时会画成近乎垂直的台阶。 */
+  const VELO = [
+    [0, 5.80, 3.20], [15, 5.90, 3.28], [24, 6.40, 3.70],
+    [33, 6.90, 3.90],                       // 地壳底部
+    [33, 8.10, 4.50],                       // 莫霍面
+    [80, 8.08, 4.47], [220, 8.56, 4.64], [400, 8.90, 4.77],
+    [410, 9.13, 4.93],                      // 410 km 不连续面
+    [600, 10.16, 5.55],
+    [660, 10.27, 5.57],                     // 660 km 不连续面
+    [771, 11.07, 6.13], [1000, 11.46, 6.37], [1500, 12.03, 6.64],
+    [2000, 12.53, 6.89], [2500, 13.06, 7.14],
+    [2900, 13.72, 7.26],                    // 古登堡面（地幔底）
+    [2900, 8.06, 0.00],                     // 外核顶：P 骤降、S 归零
+    [3480, 9.51, 0.00], [4000, 9.90, 0.00], [4500, 10.24, 0.00],
+    [5150, 10.36, 0.00],                    // 莱曼面（外核底）
+    [5150, 11.03, 3.50],                    // 内核顶：P 回升、S 重出
+    [5500, 11.13, 3.56], [6000, 11.26, 3.62], [6371, 11.30, 3.67]
+  ];
+
+  const veloAt = (d, i) => {
+    if (d <= 0) return VELO[0][i];
+    if (d >= R_EARTH) return VELO[VELO.length - 1][i];
+    let k = 0;
+    for (let m = 1; m < VELO.length; m++) if (VELO[m][0] <= d) k = m;
+    let n = k + 1;
+    while (n < VELO.length && VELO[n][0] === VELO[k][0]) n++;   // 跳过同一深度的另一半
+    if (n >= VELO.length) return VELO[k][i];
+    const a = VELO[k], b = VELO[n];
+    const t = (d - a[0]) / (b[0] - a[0]);
+    return a[i] + (b[i] - a[i]) * t;
   };
-  const vsAt = (d) => {
-    if (d < 33) return 3.5;
-    if (d < 2900) return 4.4 + ((d - 33) / (2900 - 33)) * 2.9;
-    if (d < 5150) return 0;                       // 液态外核：横波无法传播
-    return ((d - 5150) / (6371 - 5150)) * 3.5;
-  };
+  const vpAt = (d) => veloAt(d, 1);
+  const vsAt = (d) => veloAt(d, 2);
+
+  /* 剖面采样：每 10 km 一点，三个不连续面两侧各补一点，
+     让跳变画成近乎垂直的台阶，而不是一段斜线 */
+  const CURVE_D = (() => {
+    const a = [];
+    for (let d = 0; d <= R_EARTH; d += 10) a.push(d);
+    for (const b of [33, 2900, 5150]) a.push(b - 0.5, b + 0.5);
+    return a.sort((x, y) => x - y);
+  })();
   const tempAt = (d) => {
     if (d < 33) return 20 + (d / 33) * 880;
     if (d < 2900) return 900 + ((d - 33) / (2900 - 33)) * 3100;
@@ -6095,7 +6129,8 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
       const plotY = y0 + 16, plotH = chh - 20;
       const dToY = (d) => plotY + (d / R_EARTH) * plotH;
-      const vToX = (v) => plotX + (v / 14) * plotW;
+      // 0 值留 3px 内缩，免得 S 波归零那一段和坐标轴重合看不出来
+      const vToX = (v) => plotX + 3 + (v / 14) * (plotW - 3);
 
       // 圈层色带
       for (const L of LAYERS) {
@@ -6111,7 +6146,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       for (let d = 0; d <= 6371; d += 1000) {
         const yy = dToY(d);
         c.beginPath(); c.moveTo(plotX, yy); c.lineTo(plotX + plotW, yy); c.stroke();
-        U.text(c, d === 0 ? '0' : d, plotX - 5, yy, {
+        U.text(c, d === 0 ? '0 km' : d, plotX - 5, yy, {
           size: 7.6, align: 'right', color: 'rgba(140,168,210,.65)', family: 'ui-monospace, monospace'
         });
       }
@@ -6123,9 +6158,12 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
         });
       }
       c.restore();
-      U.text(c, '深度/km', plotX - 5, plotY - 6, { size: 7.4, align: 'right', color: 'rgba(140,168,210,.6)' });
+
       U.text(c, '速度 km/s', plotX + plotW / 2, plotY + plotH + 20, {
         size: 7.4, align: 'center', color: 'rgba(140,168,210,.6)'
+      });
+      U.text(c, '数据：PREM', plotX + plotW, plotY + plotH + 20, {
+        size: 7, align: 'right', color: 'rgba(140,168,210,.5)'
       });
 
       // S 波无法通过区
@@ -6138,8 +6176,11 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
         c.setLineDash([3, 3]);
         c.strokeRect(plotX, yy0, plotW, yy1 - yy0);
         c.restore();
-        U.text(c, 'S 波缺失', plotX + plotW - 6, (yy0 + yy1) / 2, {
-          size: 8, align: 'right', color: 'rgba(255,150,150,.9)', weight: 600
+        U.text(c, 'S 波无法通过', plotX + 14, (yy0 + yy1) / 2, {
+          size: 7.8, color: 'rgba(255,150,150,.9)', weight: 600
+        });
+        U.text(c, '（液态外核）', plotX + 14, (yy0 + yy1) / 2 + 11, {
+          size: 7.2, color: 'rgba(255,150,150,.62)'
         });
       }
 
@@ -6150,9 +6191,10 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
         c.lineWidth = width;
         c.lineJoin = 'round';
         c.beginPath();
-        for (let d = 0; d <= R_EARTH; d += 30) {
+        let first = true;
+        for (const d of CURVE_D) {
           const xx = vToX(fn(d)), yy = dToY(d);
-          if (d === 0) c.moveTo(xx, yy); else c.lineTo(xx, yy);
+          if (first) { c.moveTo(xx, yy); first = false; } else c.lineTo(xx, yy);
         }
         c.stroke();
         c.restore();
@@ -6284,9 +6326,10 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
     shell.append(U.legend(LAYERS.map((L) => ({ label: L.name, color: L.color }))));
     shell.append(U.el('div', 'model-note',
-      '人类无法直接进入地球内部，地核的存在是"听"出来的——地震波中的 P 波能穿过液态外核，' +
-      'S 波却不能——于是地球上出现了一个"地震波阴影区"。右侧的速度剖面就是这层证据：' +
-      '在 2900 km 处 P 波速度骤降、S 波直接归零，说明这里从固态变成了液态。'));
+      '人类无法直接进入地球内部，地核是"听"出来的。右侧剖面用的是 PREM 地球模型的速度值，' +
+      '三处台阶就是划分圈层的全部依据：33 km 处 P 波 6.9→8.1、S 波 3.9→4.5（莫霍面，地壳与地幔）；' +
+      '2900 km 处 P 波 13.7→8.1、S 波直接归零（古登堡面，外核是液态，横波过不去，这就是地震波阴影区的由来）；' +
+      '5150 km 处 P 波又跳回 11.0、S 波重新出现（莱曼面，内核是固态）。'));
     shell.append(U.el('div', 'model-note',
       '拖动右侧剖面图或在滑块上调节深度，观察温度、P 波、S 波如何随深度变化。'));
 
