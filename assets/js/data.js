@@ -155,6 +155,19 @@ window.GEO.models = [
     insight: '四季的根本原因是地轴倾斜导致太阳直射点在南北回归线之间往返移动，而不是日地距离变化。'
   },
   {
+    id: 'earth-rotation',
+    cat: 'cosmos',
+    kind: '3D 交互',
+    chapter: '必修一 · 第一章',
+    title: '地球自转',
+    subtitle: '真实地表 · 晨昏线扫过中国',
+    desc: '写实 3D 地球，带太阳光照与昼夜分界。拖动时刻看晨昏线自东向西扫过，切点 P 就是极昼极夜的边界。',
+    tag: '地球运动',
+    minutes: 5,
+    accent: '#f0a020',
+    insight: '自转自西向东，一圈 24 小时；晨昏线与纬线相切的纬度＝90°−|直射点纬度|，那就是极昼极夜的边界。'
+  },
+  {
     id: 'solar-system',
     cat: 'cosmos',
     kind: '3D 交互',
