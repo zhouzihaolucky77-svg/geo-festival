@@ -40,6 +40,22 @@
     }
   ];
 
+  // 同一档生产方式下，不同行业还会再掰一次权重
+  const INDUSTRY = [
+    { id: 'food', name: '面包厂', mod: { trans: 1.15, market: 1.75, labor: 0.85, energy: 0.90, env: 0.75, tech: 0.70, cluster: 0.90 },
+      note: '产品轻、保质期短，市场压倒一切，往城里挤。' },
+    { id: 'textile', name: '纺织服装', mod: { trans: 1.10, market: 1.00, labor: 1.70, energy: 1.00, env: 1.15, tech: 0.70, cluster: 1.25 },
+      note: '劳动力成本是命门，配套辅料要近。' },
+    { id: 'steel', name: '钢铁冶炼', mod: { trans: 1.45, market: 1.00, labor: 0.85, energy: 1.65, env: 1.55, tech: 1.05, cluster: 1.10 },
+      note: '吃电吃矿，运输量大，环保卡得最死。' },
+    { id: 'mine', name: '矿场（采掘）', mod: { trans: 1.30, market: 0.45, labor: 1.10, energy: 1.95, env: 1.25, tech: 0.70, cluster: 0.80 },
+      note: '矿在哪就只能在哪，市场几乎不影响选址。' },
+    { id: 'chip', name: '芯片厂', mod: { trans: 1.00, market: 1.10, labor: 0.60, energy: 1.15, env: 1.40, tech: 1.95, cluster: 1.55 },
+      note: '拼人才、拼净化环境、拼上下游配套。' },
+    { id: 'auto', name: '汽车装配', mod: { trans: 1.40, market: 1.20, labor: 1.00, energy: 1.20, env: 1.00, tech: 1.10, cluster: 1.70 },
+      note: '零部件半径就是成本，主机厂带一片配套。' }
+  ];
+
   // 同一类工厂，不同年代各要素的分量也在变
   const ERA = {
     trans: [0.70, 1.30],
@@ -66,16 +82,18 @@
     });
 
     let archIdx = 0;
+    let indIdx = 0;
     let yearU = 0.55;                 // 0 = 1950 年，1 = 2025 年
     let weights = {};
 
     // 权重 = 该类型的基础结构 × 该年代各要素的分量，然后归一化（合计恒为 1）
     const computeWeights = () => {
       const base = ARCH[archIdx].base;
+      const mod = INDUSTRY[indIdx].mod;
       const raw = {};
       let sum = 0;
       for (const f of FACTORS) {
-        const v = Math.max(0.02, (base[f.key] || 0.1) * eraMul(f.key, yearU));
+        const v = Math.max(0.02, (base[f.key] || 0.1) * eraMul(f.key, yearU) * (mod[f.key] || 1));
         raw[f.key] = v;
         sum += v;
       }
@@ -456,6 +474,20 @@
     });
     ctrls.append(archSeg.el);
 
+    const indSeg = U.segmented({
+      label: '具体行业', accent,
+      options: INDUSTRY.map((a) => ({ label: a.name })),
+      value: 0,
+      onChange: (i) => {
+        indIdx = i;
+        weights = computeWeights();
+        refreshSliders();
+        best = findBest();
+        update();
+      }
+    });
+    ctrls.append(indSeg.el);
+
     const eraRow = U.slider({
       label: '发展年代', min: 0, max: 1, step: 0.01, value: yearU,
       format: (v) => String(Math.round(1950 + v * 75)) + ' 年',
@@ -505,7 +537,7 @@
       const ns = dy < -0.08 ? '北' : dy > 0.08 ? '南' : '';
       const ew = dx < -0.08 ? '西' : dx > 0.08 ? '东' : '';
       ro.set('pos', (ew + ns || '城市附近') + '侧');
-      ro.set('type', ARCH[archIdx].name + ' · ' + Math.round(1950 + yearU * 75) + '年');
+      ro.set('type', INDUSTRY[indIdx].name + ' · ' + ARCH[archIdx].name + ' · ' + Math.round(1950 + yearU * 75) + '年');
       let sw = 0;
       for (const f of FACTORS) sw += weights[f.key];
       ro.set('sum', Math.round(sw * 100) + '%');
@@ -513,7 +545,7 @@
       let dom = FACTORS[0], dv = -1;
       for (const f of FACTORS) if (weights[f.key] > dv) { dv = weights[f.key]; dom = f; }
       ro.set('dom', dom.name);
-      noteEl.textContent = ARCH[archIdx].note +
+      noteEl.textContent = ARCH[archIdx].note + INDUSTRY[indIdx].note +
         ' 权重不是拍脑袋定的，它由"什么厂子 + 什么年代"共同决定：同样是工厂，1950 年拼的是劳动力和原料，' +
         '2025 年拼的是技术、供应链和环境容量。所有因素的权重加起来恒等于 100%，' +
         '拖动任意一条，其余会自动按比例让位——一个因素变重要，别的必然变次要。';
