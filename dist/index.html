@@ -2976,7 +2976,6 @@ window.GEO = window.GEO || {};
         return { x: e.clientX - r.left, y: e.clientY - r.top };
       };
       const onDown = (e) => {
-        if (e && e.pointerType === 'touch') return;
         down = true;
         host.classList.add('dragging');
         const p = pos(e);
@@ -2991,7 +2990,6 @@ window.GEO = window.GEO || {};
         if (e && e.cancelable) e.preventDefault?.();
       };
       const onMove = (e) => {
-        if (e && e.pointerType === 'touch') return;
         const p = pos(e);
         try {
           if (down) opts.onPointer?.('drag', p.x, p.y, e, p.x - lastX, p.y - lastY);
@@ -3001,7 +2999,6 @@ window.GEO = window.GEO || {};
         if (down && e && e.cancelable) e.preventDefault?.();
       };
       const onUp = (e) => {
-        if (e && e.pointerType === 'touch') return;
         if (!down) return;
         down = false;
         host.classList.remove('dragging');
@@ -3024,8 +3021,9 @@ window.GEO = window.GEO || {};
       );
     }
 
-    /* 触摸专用通道：始终绑定，主动阻止页面滚动抢占手势 */
-    if (opts.pointer) {
+    /* 触摸专用通道：只在没有 PointerEvent 的老内核（微信/QQ 内置）里启用，
+       现代浏览器统一走上面的 pointer 事件，避免两套通道互相抢手势 */
+    if (opts.pointer && !('onpointerdown' in window)) {
       let touchId = null, tlx = 0, tly = 0;
       const tpos = (t) => {
         const r = canvas.getBoundingClientRect();
@@ -7667,6 +7665,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     let dragging = false;
     let moved = 0;
     let sTiltRef = null;
+    let sYawRef = null;
     let tagRect = null;
     let inertiaY = 0, inertiaP = 0;
     const stage = U.stage(box, draw, {
@@ -7688,6 +7687,11 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
           if (tgSpin && tgSpin.set) tgSpin.set(false);
           // 同步滑块，防止之后拖动滑块把视角「拉回去」
           if (sTiltRef && sTiltRef.set) sTiltRef.set(Math.round(U.deg(cam.pitch)));
+          if (sYawRef && sYawRef.set) {
+            let yv = U.deg(cam.yaw);
+            yv = ((yv + 180) % 360 + 360) % 360 - 180;
+            sYawRef.set(Math.round(yv));
+          }
         } else if (type === 'up') {
           // 轻点（几乎没移动）才算选择，拖动一律只旋转
           if (moved < 7) {
@@ -7756,6 +7760,17 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       onInput: (v) => { cam.pitch = U.rad(v); }
     });
     sTiltRef = sTilt;
+    // 转动地球：拖动之外的备用入口（有些设备横向手势会被系统抢走）
+    const sYaw = U.slider({
+      label: '转动地球', min: -180, max: 180, step: 1, value: 52,
+      format: (v) => (v >= 0 ? '东经 ' : '西经 ') + Math.abs(v) + '°', accent,
+      onInput: (v) => {
+        cam.yaw = U.rad(v);
+        autoSpin = false;
+        if (tgSpin && tgSpin.set) tgSpin.set(false);
+      }
+    });
+    sYawRef = sYaw;
     const sCloud = U.slider({
       label: '云层移动速度', min: 0, max: 3, step: 0.1, value: 1,
       format: (v) => v.toFixed(1) + ' ×', accent,
@@ -7768,6 +7783,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       autoSpin = true; tgSpin.set(true);
       if (sTiltRef && sTiltRef.set) sTiltRef.set(15);
       sTilt.set(15);
+      if (sYawRef && sYawRef.set) sYawRef.set(52);
     });
     const rowReset = U.el('div', 'ctrl');
     rowReset.append(U.el('div', 'ctrl-label', '<span>视角</span>'));
@@ -7775,7 +7791,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     rowBtn.append(resetBtn);
     rowReset.append(rowBtn);
 
-    ctrls.append(tgRot.el, tgSpin.el, tgWind.el, tgCloud.el, sCloud.el, cellSeg.el, rowReset, sTilt.el);
+    ctrls.append(tgRot.el, tgSpin.el, tgWind.el, tgCloud.el, sCloud.el, cellSeg.el, sYaw.el, sTilt.el, rowReset);
     shell.append(ctrls);
 
     shell.append(U.legend([
