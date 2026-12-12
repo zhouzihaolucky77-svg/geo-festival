@@ -6619,13 +6619,13 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       hintRight: '3D 剖切 + 地震波'
     });
 
-    const cam = { yaw: U.rad(18), pitch: 0.16, dist: 2.8 };
+    const cam = { yaw: U.rad(128), pitch: 0.14, dist: 2.8 };
     const light = T.norm(T.v3(-0.5, 0.6, 0.72));
     let selected = 'mantle';
     let hover = null;
-    let spin = true;
-    let cut = 90;
-    let cutStart = -45;
+    let spin = false;
+    let cut = 58;
+    let cutStart = 18;
     let waveOn = false;
     let waveT = 0;
     let probeDepth = 1200;      // 深度指针
@@ -6731,12 +6731,36 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
       hits = [];
       const segs = { crust: [80, 56], mantle: [76, 44], outer: [68, 36], inner: [56, 30] };
+
+      /* ---- 真实地表：先画卫星地球，再把楔形挖掉 ---- */
+      {
+        const merA = [], merB = [];
+        for (let la = -90; la <= 90; la += 6) {
+          merA.push(T.project(cm, E.latLonToPoint(la, cutStart, 1.001), w, h));
+          merB.push(T.project(cm, E.latLonToPoint(la, cutStart + cut, 1.001), w, h));
+        }
+        c.save();
+        c.beginPath();
+        c.arc(c0s.x, c0s.y, silR * 1.004, 0, U.TAU);
+        c.moveTo(merA[0].x, merA[0].y);
+        for (let i = 1; i < merA.length; i++) c.lineTo(merA[i].x, merA[i].y);
+        for (let i = merB.length - 1; i >= 0; i--) c.lineTo(merB[i].x, merB[i].y);
+        c.closePath();
+        c.clip('evenodd');                      // 圆内、去掉楔形
+        E.drawRealistic(c, cm, w, h, 1, {
+          sample: wide ? 360 : 240,
+          time: t,
+          clouds: true,
+          cloudWind: 1
+        });
+        c.restore();
+      }
       const shells = LAYERS.map((L) => ({ L, faces: shellFaces(L, segs[L.id][0], segs[L.id][1]) }));
 
       // 1) 背面
       for (const s of shells) {
         const back = s.faces.filter((f) => T.dot(f.normal, T.norm(T.sub(cm.eye, f.center))) < 0);
-        T.drawFaces(c, cm, w, h, back);
+        if (s.L.id !== 'crust') T.drawFaces(c, cm, w, h, back);
         for (const lon of [cutStart, cutStart + cut]) {
           const qs = cutFace(s.L, lon).map((p) => T.project(cm, p, w, h));
           if (!qs.every((q) => q.on)) continue;
@@ -6753,7 +6777,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       for (let k = shells.length - 1; k >= 0; k--) {
         const s = shells[k];
         const front = s.faces.filter((f) => T.dot(f.normal, T.norm(T.sub(cm.eye, f.center))) >= 0);
-        T.drawFaces(c, cm, w, h, front);
+        if (s.L.id !== 'crust') T.drawFaces(c, cm, w, h, front);
 
         // 剖切面（带径向渐变）
         for (const lon of [cutStart, cutStart + cut]) {
