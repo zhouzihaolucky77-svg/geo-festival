@@ -8060,9 +8060,9 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       c.clearRect(0, 0, w, h);
       // 海洋底色
       const og = c.createLinearGradient(0, 0, 0, h);
-      og.addColorStop(0, '#0a1b30');
-      og.addColorStop(0.5, '#0b2038');
-      og.addColorStop(1, '#0a1b30');
+      og.addColorStop(0, '#0d2440');
+      og.addColorStop(0.5, '#102c4c');
+      og.addColorStop(1, '#0d2440');
       c.fillStyle = og;
       c.fillRect(0, 0, w, h);
 
@@ -8077,20 +8077,25 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
         c.beginPath();
         c.rect(ox, oy, mapW, mapH);
         c.clip();
-        c.filter = 'brightness(0.58) saturate(0.72) contrast(1.06)';
+        c.filter = 'brightness(0.92) saturate(0.95) contrast(1.02)';
         for (const dx of [-mapW, 0, mapW]) {
           c.drawImage(earthImg, ox + dx, oy, mapW, mapH);
         }
         c.filter = 'none';
         c.globalCompositeOperation = 'multiply';
-        c.fillStyle = 'rgba(26,86,140,.62)';
+        c.fillStyle = 'rgba(34,104,158,.26)';
         c.fillRect(ox, oy, mapW, mapH);
         c.globalCompositeOperation = 'source-over';
         const fade = c.createLinearGradient(0, oy, 0, oy + mapH);
-        fade.addColorStop(0, 'rgba(6,16,30,.55)');
-        fade.addColorStop(0.18, 'rgba(6,16,30,0)');
-        fade.addColorStop(0.82, 'rgba(6,16,30,0)');
-        fade.addColorStop(1, 'rgba(6,16,30,.55)');
+        // 只压两极（冰盖太亮会抢眼睛），中低纬保持明亮
+        fade.addColorStop(0, 'rgba(7,12,24,.88)');
+        fade.addColorStop(0.07, 'rgba(7,12,24,.60)');
+        fade.addColorStop(0.15, 'rgba(7,12,24,.10)');
+        fade.addColorStop(0.18, 'rgba(7,12,24,0)');
+        fade.addColorStop(0.80, 'rgba(7,12,24,0)');
+        fade.addColorStop(0.86, 'rgba(7,12,24,.45)');
+        fade.addColorStop(0.93, 'rgba(7,12,24,.80)');
+        fade.addColorStop(1, 'rgba(7,12,24,.94)');
         c.fillStyle = fade;
         c.fillRect(ox, oy, mapW, mapH);
         c.restore();
