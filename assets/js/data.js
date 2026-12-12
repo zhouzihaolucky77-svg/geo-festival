@@ -144,6 +144,8 @@ window.GEO.models = [
   {
     id: 'seasons',
     cat: 'cosmos',
+    kind: '交互演示',
+    chapter: '必修一 · 第一章',
     title: '地球公转与四季',
     subtitle: '拖动日期，看正午太阳高度与昼夜长短',
     desc: '把黄赤交角、直射点移动、昼夜长短、正午太阳高度放在同一个模型里。滑动日期与纬度，四个量会同步变化。',
@@ -155,6 +157,8 @@ window.GEO.models = [
   {
     id: 'solar-system',
     cat: 'cosmos',
+    kind: '3D 交互',
+    chapter: '必修一 · 第一章',
     title: '太阳系与天体系统',
     subtitle: '拖动星轨，观察八大行星的公转',
     desc: '以对数尺度还原八大行星的轨道与公转周期。拖动视角、调节速度，理解“天体系统”的层级与行星运动的规律。',
@@ -166,6 +170,8 @@ window.GEO.models = [
   {
     id: 'earth-layers',
     cat: 'cosmos',
+    kind: '3D 交互',
+    chapter: '必修一 · 第一章',
     title: '地球圈层结构',
     subtitle: '三维剖切，转动地球看内部圈层',
     desc: '3D 球体剖切：拖动旋转、调整剖切角度，从任意方向观察地壳、地幔、外核与内核，右侧速度剖面按 PREM 模型实测值绘制。',
@@ -177,6 +183,8 @@ window.GEO.models = [
   {
     id: 'atmos-layers',
     cat: 'atmos',
+    kind: '交互演示',
+    chapter: '必修一 · 第二章',
     title: '大气的垂直分层',
     subtitle: '拖动高度，读出气温曲线的每一次转折',
     desc: '从地面到 100 km，气温曲线出现三次方向变化。拖动高度指针，查看各层的气温、气压、人类活动与典型现象。',
@@ -188,6 +196,8 @@ window.GEO.models = [
   {
     id: 'thermal-circulation',
     cat: 'atmos',
+    kind: '交互演示',
+    chapter: '必修一 · 第二章',
     title: '热力环流',
     subtitle: '加热一块地面，看空气如何自己转起来',
     desc: '移动热源与冷源，实时模拟垂直运动、水平气压梯度力、地转偏向力共同作用下的环流，并对应到海陆风、城市风。',
@@ -199,6 +209,8 @@ window.GEO.models = [
   {
     id: 'three-cell',
     cat: 'atmos',
+    kind: '3D 交互',
+    chapter: '必修一 · 第二章',
     title: '三圈环流与气压带',
     subtitle: '在 3D 地球上旋转，看气压带与风带如何闭合',
     desc: '在可以旋转的 3D 地球上，七个气压带、六个风带与三圈环流一次看全。拖动地球从任意角度观察它们如何闭合。',
@@ -210,6 +222,8 @@ window.GEO.models = [
   {
     id: 'ocean-currents',
     cat: 'atmos',
+    kind: '交互演示',
+    chapter: '必修一 · 第三章',
     title: '世界洋流分布',
     subtitle: '让粒子顺着洋流跑一遍太平洋与大西洋',
     desc: '在简化世界地图上流动的洋流粒子。点击任意洋流查看性质（寒流/暖流）及其对沿岸气候的影响。',
@@ -221,6 +235,8 @@ window.GEO.models = [
   {
     id: 'rock-cycle',
     cat: 'litho',
+    kind: '交互演示',
+    chapter: '必修一 · 第四章',
     title: '岩石圈物质循环',
     subtitle: '岩浆、沉积物、变质岩之间怎么转换',
     desc: '点击任意岩石类型，查看它的成因与代表岩石。追踪一条岩浆从地幔出发、最终变回岩浆的完整路径。',
@@ -232,6 +248,8 @@ window.GEO.models = [
   {
     id: 'contour-map',
     cat: 'litho',
+    kind: '3D 交互',
+    chapter: '必修一 · 第四章',
     title: '等高线与地形',
     subtitle: '三维地形上，等高线即时重算',
     desc: '三维地表上直接绘制等高线：拖动山峰，地形与等值线同步重算，旋转视角即可看清“密陡疏缓”的空间含义。',
@@ -243,6 +261,8 @@ window.GEO.models = [
   {
     id: 'karst',
     cat: 'litho',
+    kind: '交互演示',
+    chapter: '必修一 · 第四章',
     title: '喀斯特地貌演化',
     subtitle: '用时间滑块倒放百万年的溶蚀',
     desc: '石灰岩在流水溶蚀下，从溶沟、漏斗、落水洞一路演化到峰林、峰丛。拖动时间轴，看每一阶段的地表与地下形态。',
@@ -254,6 +274,8 @@ window.GEO.models = [
   {
     id: 'location',
     cat: 'human',
+    kind: '交互演示',
+    chapter: '必修二 · 第三章',
     title: '区位因素分析',
     subtitle: '给工厂选址：每一个权重都会改变答案',
     desc: '拖动交通、劳动力、市场、环境等权重滑块，地图上的最优区位会实时迁移。理解“区位选择”是如何被多因素共同决定的。',
@@ -265,6 +287,8 @@ window.GEO.models = [
   {
     id: 'gis-layers',
     cat: 'human',
+    kind: '交互演示',
+    chapter: '必修二 · 第三章',
     title: 'GIS 图层叠加分析',
     subtitle: '三层数据叠在一起，就变成了决策依据',
     desc: '坡度、河流、土地覆盖三个图层独立显示，再叠加求交，找出“适合建水库”的栅格。亲手体验 GIS 的核心思想。',
