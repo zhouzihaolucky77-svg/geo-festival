@@ -4,6 +4,11 @@
    ========================================================= */
 (function (G) {
   'use strict';
+  // 安全的椭圆：半径为负会让 Canvas 抛异常并中断整帧绘制
+  const ell = (c, x, y, rx, ry, rot, a0, a1) => {
+    if (!(rx > 0.05) || !(ry > 0.05)) return;
+    c.ellipse(x, y, rx, ry, rot, a0, a1);
+  };
   const U = G.util;
 
   // 图层定义
@@ -432,10 +437,10 @@
         // 城区色块
         c.fillStyle = 'rgba(226,232,238,.85)';
         c.beginPath();
-        c.ellipse(mx + mw * 0.58, my + mh * 0.50, mw * 0.055, mh * 0.045, 0, 0, Math.PI * 2);
+        ell(c, mx + mw * 0.58, my + mh * 0.50, mw * 0.055, mh * 0.045, 0, 0, Math.PI * 2);
         c.fill();
         c.beginPath();
-        c.ellipse(mx + mw * 0.27, my + mh * 0.18, mw * 0.035, mh * 0.030, 0, 0, Math.PI * 2);
+        ell(c, mx + mw * 0.27, my + mh * 0.18, mw * 0.035, mh * 0.030, 0, 0, Math.PI * 2);
         c.fill();
         c.restore();
       }
