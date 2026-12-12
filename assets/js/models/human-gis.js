@@ -23,7 +23,7 @@
       hintRight: '栅格叠加分析'
     });
 
-    const on = { slope: false, river: false, land: false, result: false };
+    const on = { slope: true, river: false, land: false, result: false };
     let slopeMax = 18;         // 坡度阈值（度）
     let bufferR = 0.06;        // 距河流缓冲距离（相对）
     let viewMode = 'layers';   // layers | result
@@ -37,12 +37,25 @@
     /* ---- 预计算地形与图层 ---- */
     const buildGrid = () => {
       grid = { cols: GX, rows: GY, elev: new Float32Array(GX * GY), slope: new Float32Array(GX * GY), riverD: new Float32Array(GX * GY), hshade: new Float32Array(GX * GY) };
+      /* 中山市真实地势（图幅约 113.10–113.60°E / 22.30–22.75°N）：
+         五桂山主峰 531 m 在中南部，大尖山、铁炉山在其两侧；
+         北部是小榄、古镇的冲积平原，东边是伶仃洋，西边是西江。 */
       const elevAt = (u, v) => {
-        let e = 0.55;
-        e += 0.30 * Math.exp(-((u - 0.30) ** 2 + (v - 0.32) ** 2) / 0.05);
-        e += 0.42 * Math.exp(-((u - 0.72) ** 2 + (v - 0.24) ** 2) / 0.045);
-        e += 0.24 * Math.exp(-((u - 0.52) ** 2 + (v - 0.78) ** 2) / 0.06);
-        e += U.fbm(u * 3.6, v * 3.6, 3) * 0.13;
+        let e = 0.07;                                            // 北部冲积平原基准
+        // 五桂山主体（531 m），东北—西南走向
+        e += 1.00 * Math.exp(-(((u - 0.68) ** 2) / 0.0060 + ((v - 0.66) ** 2) / 0.0090));
+        // 大尖山（约 390 m）
+        e += 0.52 * Math.exp(-(((u - 0.60) ** 2) / 0.0032 + ((v - 0.545) ** 2) / 0.0040));
+        // 铁炉山 / 南台山（约 300 m）
+        e += 0.44 * Math.exp(-(((u - 0.63) ** 2) / 0.0030 + ((v - 0.80) ** 2) / 0.0034));
+        // 东南丘陵（约 150 m）
+        e += 0.20 * Math.exp(-(((u - 0.82) ** 2) / 0.0080 + ((v - 0.74) ** 2) / 0.0080));
+        // 西北低丘（小榄、古镇一带）
+        e += 0.09 * Math.exp(-(((u - 0.26) ** 2) / 0.010 + ((v - 0.16) ** 2) / 0.0090));
+        // 东侧伶仃洋：海面归零
+        const sea = U.clamp((u - 0.88) / 0.12, 0, 1);
+        e *= (1 - sea * 0.96);
+        e += U.fbm(u * 3.2, v * 3.2, 3) * 0.05;
         return U.clamp(e, 0, 1);
       };
       for (let j = 0; j < GY; j++) {
@@ -85,41 +98,45 @@
       {
         const raw = Array.from(grid.slope).slice().sort((a, b) => a - b);
         const med = raw[Math.floor(raw.length * 0.52)] || 18;
-        const k2 = 18 / Math.max(0.001, med);
+        const k2 = 18 / Math.max(0.001, med * 2.1);   // 只有真正陡的坡才超过阈值
         for (let i = 0; i < grid.slope.length; i++) {
           grid.slope[i] = U.clamp(grid.slope[i] * k2, 0, 65);
         }
       }
 
-      // 河流：沿低洼处的一条主河道 + 两条支流
-      const riverPts = [];
-      for (let k = 0; k <= 40; k++) {
-        const v = 0.14 + (k / 40) * 0.74;
-        const u = 0.50 + Math.sin(k * 0.42) * 0.08 + (k / 40) * 0.06;
-        riverPts.push([u, v]);
-      }
+      // 真实河道：岐江（五桂山北麓 → 石岐 → 西北入西江）+ 西江（西海水道）
+      const QIJIANG = [[0.63, 0.63], [0.61, 0.57], [0.585, 0.515], [0.55, 0.455],
+                       [0.50, 0.395], [0.42, 0.345], [0.32, 0.305], [0.22, 0.285], [0.12, 0.265]];
+      const XIJIANG = [[0.055, 0.98], [0.05, 0.80], [0.052, 0.62], [0.062, 0.45],
+                       [0.078, 0.30], [0.10, 0.16], [0.12, 0.03]];
+      const segDist = (px, py, a, b) => {
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const L2 = dx * dx + dy * dy || 1e-9;
+        let t = ((px - a[0]) * dx + (py - a[1]) * dy) / L2;
+        t = U.clamp(t, 0, 1);
+        return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
+      };
+      const polyDist = (px, py, poly) => {
+        let d = 9;
+        for (let k = 0; k < poly.length - 1; k++) {
+          d = Math.min(d, segDist(px, py, poly[k], poly[k + 1]));
+        }
+        return d;
+      };
       for (let j = 0; j < GY; j++) {
         for (let i = 0; i < GX; i++) {
           const u = i / (GX - 1), v = j / (GY - 1);
-          let bestD = 9;
-          for (const [ru, rv] of riverPts) {
-            const d = Math.hypot(u - ru, v - rv);
-            if (d < bestD) bestD = d;
-          }
-          // 支流
-          for (let k = 0; k <= 20; k++) {
-            const bu = 0.30 + (k / 20) * 0.20, bv = 0.55 - (k / 20) * 0.10;
-            const d = Math.hypot(u - bu, v - bv);
-            if (d < bestD) bestD = d;
-          }
-          for (let k = 0; k <= 20; k++) {
-            const bu = 0.58 + (k / 20) * 0.22, bv = 0.62 - (k / 20) * 0.06;
-            const d = Math.hypot(u - bu, v - bv);
-            if (d < bestD) bestD = d;
-          }
+          let bestD = Math.min(polyDist(u, v, QIJIANG), polyDist(u, v, XIJIANG));
+          // 五桂山南坡的两条小溪
+          for (const br of [
+            [[0.62, 0.72], [0.61, 0.66], [0.615, 0.60]],
+            [[0.72, 0.76], [0.70, 0.70], [0.66, 0.65]]
+          ]) bestD = Math.min(bestD, polyDist(u, v, br));
           grid.riverD[j * GX + i] = bestD;
         }
       }
+      grid.qijiang = QIJIANG;
+      grid.xijiang = XIJIANG;
     };
     buildGrid();
 
@@ -361,6 +378,86 @@
       }
 
       /* ---- 地图边框与点击 ---- */
+      /* ---- 顺坡流路：水从高处往低处走，箭头就是坡向 ---- */
+      c.save();
+      c.strokeStyle = 'rgba(120,200,255,.42)';
+      c.fillStyle = 'rgba(120,200,255,.55)';
+      c.lineWidth = 1;
+      for (let j = 2; j < GY - 2; j += 3) {
+        for (let i = 2; i < GX - 2; i += 3) {
+          const e0 = grid.elev[j * GX + i];
+          const ex = grid.elev[j * GX + i + 1] - grid.elev[j * GX + i - 1];
+          const ey = grid.elev[(j + 1) * GX + i] - grid.elev[(j - 1) * GX + i];
+          const g = Math.hypot(ex, ey);
+          if (g < 0.006) continue;                       // 平地不画
+          const len = 9 + U.clamp(g * 26, 0, 9);
+          // 坡向 = 梯度的反方向（下坡）
+          const ang = Math.atan2(-ey, -ex);
+          const cxp = mx + (i + 0.5) * cellW;
+          const cyp = my + (j + 0.5) * cellH;
+          c.beginPath();
+          c.moveTo(cxp - Math.cos(ang) * len * 0.5, cyp - Math.sin(ang) * len * 0.5);
+          c.lineTo(cxp + Math.cos(ang) * len * 0.5, cyp + Math.sin(ang) * len * 0.5);
+          c.stroke();
+          c.beginPath();
+          c.moveTo(cxp + Math.cos(ang) * len * 0.5, cyp + Math.sin(ang) * len * 0.5);
+          c.lineTo(cxp + Math.cos(ang) * len * 0.5 - Math.cos(ang - 0.5) * 4.2,
+                   cyp + Math.sin(ang) * len * 0.5 - Math.sin(ang - 0.5) * 4.2);
+          c.lineTo(cxp + Math.cos(ang) * len * 0.5 - Math.cos(ang + 0.5) * 4.2,
+                   cyp + Math.sin(ang) * len * 0.5 - Math.sin(ang + 0.5) * 4.2);
+          c.closePath();
+          c.fill();
+        }
+      }
+      c.restore();
+
+      /* ---- 中山真实地名 ---- */
+      const PLACES = [
+        { u: 0.68, v: 0.66, name: '五桂山 531m', color: '#fbbf24', up: true },
+        { u: 0.60, v: 0.545, name: '大尖山 390m', color: '#fbbf24', up: true },
+        { u: 0.63, v: 0.80, name: '铁炉山 300m', color: '#fbbf24', up: true },
+        { u: 0.505, v: 0.455, name: '石岐城区', color: '#e5e7eb', up: false },
+        { u: 0.26, v: 0.16, name: '小榄', color: '#e5e7eb', up: false },
+        { u: 0.46, v: 0.36, name: '岐江', color: '#38bdf8', up: false },
+        { u: 0.07, v: 0.55, name: '西江', color: '#38bdf8', up: false },
+        { u: 0.93, v: 0.42, name: '伶仃洋', color: '#38bdf8', up: false }
+      ];
+      for (const pl of PLACES) {
+        const px = mx + pl.u * mw, py = my + pl.v * mh;
+        if (px < mx - 40 || px > mx + mw + 40) continue;
+        c.save();
+        c.beginPath();
+        c.arc(px, py, pl.up ? 2.6 : 1.9, 0, Math.PI * 2);
+        c.fillStyle = pl.color;
+        c.fill();
+        if (pl.up) {
+          c.strokeStyle = U.rgba(pl.color, 0.55);
+          c.lineWidth = 1;
+          c.beginPath();
+          c.arc(px, py, 5.5, 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.restore();
+        U.text(c, pl.name, px + 5, py + (pl.up ? -6 : 13), {
+          size: 9.2, weight: pl.up ? 700 : 600, color: U.rgba(pl.color, 0.95), shadow: 4
+        });
+      }
+
+      /* ---- 高程色标 ---- */
+      {
+        const lx = mx + 8, ly = my + 8, lh = 62;
+        const gr = c.createLinearGradient(0, ly, 0, ly + lh);
+        gr.addColorStop(0, 'rgba(250,240,200,.95)');
+        gr.addColorStop(0.35, 'rgba(214,190,120,.9)');
+        gr.addColorStop(0.7, 'rgba(120,170,110,.85)');
+        gr.addColorStop(1, 'rgba(60,120,160,.85)');
+        c.fillStyle = gr;
+        c.fillRect(lx, ly, 7, lh);
+        U.text(c, '531m', lx + 11, ly + 4, { size: 8.4, color: 'rgba(250,240,200,.9)' });
+        U.text(c, '0m', lx + 11, ly + lh, { size: 8.4, color: 'rgba(150,190,220,.9)' });
+        U.text(c, '高程', lx, ly + lh + 14, { size: 8.4, color: 'rgba(200,215,235,.7)' });
+      }
+
       c.save();
       c.strokeStyle = 'rgba(140,175,220,.25)';
       c.lineWidth = 1;
