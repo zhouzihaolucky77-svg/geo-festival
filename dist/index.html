@@ -7426,21 +7426,25 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
     { id: 'polar-s', name: '高纬环流', sub: '极地东风带', lat0: -90, lat1: -60, color: '#9aa8bd', dir: -1 }
   ];
 
+  /* 七个气压带（含南北极地高压） */
   const BELTS = [
-    { lat: 0, half: 4.5, type: 'low' },
-    { lat: 30, half: 3.5, type: 'high' },
-    { lat: -30, half: 3.5, type: 'high' },
-    { lat: 60, half: 3, type: 'low' },
-    { lat: -60, half: 4.5, type: 'low' }
+    { lat: 0, half: 4.5, type: 'low', name: '赤道低气压带', deg: '0°' },
+    { lat: 30, half: 3.5, type: 'high', name: '副热带高气压带', deg: '30°N' },
+    { lat: -30, half: 3.5, type: 'high', name: '副热带高气压带', deg: '30°S' },
+    { lat: 60, half: 3.2, type: 'low', name: '副极地低气压带', deg: '60°N' },
+    { lat: -60, half: 3.2, type: 'low', name: '副极地低气压带', deg: '60°S' },
+    { lat: 86, half: 4.5, type: 'high', name: '极地高气压带', deg: '90°N' },
+    { lat: -86, half: 4.5, type: 'high', name: '极地高气压带', deg: '90°S' }
   ];
 
+  /* 六个风带 */
   const WINDS = [
-    { lat0: 6, lat1: 26, heading: 235, color: '#8be9ff' },
-    { lat0: -26, lat1: -6, heading: 125, color: '#8be9ff' },
-    { lat0: 34, lat1: 56, heading: 55, color: '#c9b3ff' },
-    { lat0: -56, lat1: -34, heading: 305, color: '#c9b3ff' },
-    { lat0: 64, lat1: 84, heading: 235, color: '#c3cfdf' },
-    { lat0: -84, lat1: -64, heading: 125, color: '#c3cfdf' }
+    { lat0: 6, lat1: 26, heading: 235, color: '#8be9ff', name: '东北信风带' },
+    { lat0: -26, lat1: -6, heading: 125, color: '#8be9ff', name: '东南信风带' },
+    { lat0: 34, lat1: 56, heading: 55, color: '#c9b3ff', name: '盛行西风带' },
+    { lat0: -56, lat1: -34, heading: 305, color: '#c9b3ff', name: '盛行西风带' },
+    { lat0: 64, lat1: 84, heading: 235, color: '#c3cfdf', name: '极地东风带' },
+    { lat0: -84, lat1: -64, heading: 125, color: '#c3cfdf', name: '极地东风带' }
   ];
 
   G.models_impl = G.models_impl || {};
@@ -7533,14 +7537,15 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       /* ---- 气压带 ---- */
       for (const b of BELTS) {
         const col = b.type === 'low' ? '#ff5f6d' : '#4da3ff';
+        const lo = Math.max(-90, b.lat - b.half), hi = Math.min(90, b.lat + b.half);
         const faces = T.sphereFaces(R * 1.006, 60, 2, () => col, LIGHT, {
-          startLat: b.lat - b.half, endLat: b.lat + b.half, alpha: 0.06, unlit: true
+          startLat: lo, endLat: hi, alpha: 0.20, unlit: true
         });
         T.drawFaces(c, cm, w, h, T.cullFaces(faces, cm));
-        for (const edge of [b.lat - b.half, b.lat + b.half]) {
+        for (const edge of [lo, hi]) {
           const pts = [];
-          for (let lo = -180; lo <= 180; lo += 4) pts.push(E.latLonToPoint(edge, lo, R * 1.008));
-          E.surfaceLine(c, cm, w, h, pts, U.rgba(col, 0.45), 1);
+          for (let ln = -180; ln <= 180; ln += 4) pts.push(E.latLonToPoint(edge, ln, R * 1.008));
+          E.surfaceLine(c, cm, w, h, pts, U.rgba(col, 0.72), 1.4);
         }
       }
 
@@ -7548,7 +7553,7 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       const overlay = [];
       if (showWind) {
         WINDS.forEach((wb, wi) => {
-          const n = wide ? 7 : 5;
+          const n = wide ? 10 : 6;
           for (let i = 0; i < n; i++) {
             const lon = (i / n) * 360 + wi * 17;
             const lat = (wb.lat0 + wb.lat1) / 2 + ((i % 2) ? 3 : -3);
@@ -7621,6 +7626,94 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       // 统一排序绘制（近处遮挡远处）
       const twoSided = T.twoSided(overlay);
       T.drawFaces(c, cm, w, h, twoSided);
+
+      /* ---- 七个气压带 / 六个风带 同时标注（避开重叠，仿教材示意图） ---- */
+      if (wide) {
+        const cc = T.project(cm, T.v3(0, 0, 0), w, h);
+        // 取「正对镜头的经线 +90°」那一点：它在球体边缘，与球心距离就是屏幕半径
+        const pe = T.project(cm, E.latLonToPoint(0, spin + 90, R), w, h);
+        let Rpx = Math.hypot(pe.x - cc.x, pe.y - cc.y);
+        if (!(Rpx > 40)) {
+          const f = (h * 0.5) / Math.tan(cm.fov * 0.5);
+          Rpx = f * R / Math.sqrt(Math.max(0.04, cm.dist * cm.dist - R * R));
+        }
+        Rpx = Math.min(Rpx, Math.min(w, h) * 0.52);
+        const labL = Math.max(152, cc.x - Rpx - 16);
+        const labR = Math.min(w - 152, cc.x + Rpx + 16);
+        const topLimit = 112, botLimit = h - 176;   // 让开标题与底部提示胶囊
+
+        // 纬线圈的屏幕高度：沿整圈采样，只取看得见的那段，避免背面点投到画面中心
+        const ringY = (lat) => {
+          let sum = 0, n = 0;
+          for (let k = 0; k < 48; k++) {
+            const pj = T.project(cm, E.latLonToPoint(lat, (k / 48) * 360, R), w, h);
+            if (pj.z > 0.02) { sum += pj.y; n++; }
+          }
+          if (!n) return lat > 0 ? cc.y - Rpx * 0.92 : cc.y + Rpx * 0.92;
+          return sum / n;
+        };
+
+        // 竖直方向排布：先按真实纬度投影，再把拥挤的标签推开
+        const layout = (list, keyLat) => {
+          const items = list.map((it) => {
+            const la = Math.max(-89, Math.min(89, it[keyLat]));
+            return Object.assign({}, it, { y: ringY(la) });
+          }).sort((a, b) => a.y - b.y);
+          const GAP = 28;
+          for (let i = 0; i < items.length; i++) {
+            const minY = i === 0 ? topLimit : items[i - 1].y + GAP;
+            items[i].y = Math.max(items[i].y, minY);
+          }
+          let over = items[items.length - 1].y - botLimit;
+          if (over > 0) {
+            for (let i = items.length - 1; i >= 0; i--) {
+              items[i].y -= over;
+              const maxY = i === items.length - 1 ? botLimit : items[i + 1].y - GAP;
+              items[i].y = Math.min(items[i].y, maxY);
+            }
+          }
+          return items;
+        };
+
+        const leader = (x0, y, x1, col) => {
+          c.save();
+          c.strokeStyle = U.rgba(col, .30);
+          c.lineWidth = 1;
+          c.setLineDash([2, 3]);
+          c.beginPath();
+          c.moveTo(x0, y);
+          c.lineTo(x1, y);
+          c.stroke();
+          c.restore();
+        };
+
+        // 左侧：七个气压带
+        layout(BELTS, 'lat').forEach((b) => {
+          const col = b.type === 'low' ? '#ff7b86' : '#5db4ff';
+          const latC = Math.max(-89, Math.min(89, b.lat));
+          const limbX = cc.x - Rpx * Math.cos(latC * Math.PI / 180) * 0.99;
+          leader(labL + 7, b.y, Math.min(Math.max(limbX, labL + 40), labL + 58), col);
+          U.dot(c, labL + 4, b.y, 2.3, col);
+          U.text(c, b.name, labL - 1, b.y - 5, {
+            size: 9, align: 'right', color: U.rgba(col, .96), weight: 600
+          });
+          U.text(c, b.deg, labL - 1, b.y + 8, {
+            size: 7.4, align: 'right', color: 'rgba(150,182,218,.78)',
+            family: 'ui-monospace, monospace'
+          });
+        });
+
+        // 右侧：六个风带
+        layout(WINDS.map((wb) => Object.assign({}, wb, { midLat: (wb.lat0 + wb.lat1) / 2 })), 'midLat')
+          .forEach((wb) => {
+            const limbX = cc.x + Rpx * Math.cos(wb.midLat * Math.PI / 180) * 0.99;
+            leader(labR - 7, wb.y, Math.max(Math.min(limbX, labR - 40), labR - 58), wb.color);
+            U.dot(c, labR - 4, wb.y, 2.3, wb.color);
+            U.text(c, wb.name, labR + 1, wb.y, {
+              size: 9, color: U.rgba(wb.color, .96), weight: 600
+            });
+          });
+      }
 
       /* ---- 命中区 ---- */
       hits = [];
