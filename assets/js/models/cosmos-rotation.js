@@ -20,7 +20,7 @@
       hintRight: '地球自转 · 3D 写实'
     });
 
-    const cam = { yaw: -0.9, pitch: 0.18, dist: 2.72 };
+    const cam = { yaw: U.rad(24), pitch: 0.20, dist: 3.55 };
     const R = 1;
     let hourBJT = 12.0;      // 北京时间
     let dayOfYear = 172;     // 6 月 21 日
@@ -153,48 +153,79 @@
         cloudWind: 1
       });
 
-      /* 夜半球：用晨昏线 + 地球轮廓围成多边形填充 */
+      /* 夜半球：晨昏线 + 球轮廓围成多边形，往夜侧那一半绕 */
       const gc = T.project(cm, { x: 0, y: 0, z: 0 }, w, h);
       const gr = T.project(cm, T.mul(T.norm(cm.right || { x: 1, y: 0, z: 0 }), R), w, h);
       const Rp = Math.hypot(gr.x - gc.x, gr.y - gc.y) || Math.min(w, h) * 0.3;
-      {
-        const tp = terminatorPoints(sun, R * 1.002);
-        const front = tp.filter((q) => T.project(cm, q.v, w, h).on);
-        if (front.length > 3) {
-          const scr = front.map((q) => T.project(cm, q.v, w, h));
-          // 判断哪一侧是夜：取晨昏线中点到背离太阳方向的点
-          const anti = T.project(cm, T.mul(T.norm(sun), -R), w, h);
-          c.save();
-          c.beginPath();
-          c.arc(gc.x, gc.y, Rp, 0, Math.PI * 2);
-          c.clip();
-          c.beginPath();
-          c.moveTo(scr[0].x, scr[0].y);
-          for (let k = 1; k < scr.length; k++) c.lineTo(scr[k].x, scr[k].y);
-          // 沿轮廓绕到夜侧再回来
-          const a0 = Math.atan2(scr[scr.length - 1].y - gc.y, scr[scr.length - 1].x - gc.x);
-          const a1 = Math.atan2(scr[0].y - gc.y, scr[0].x - gc.x);
-          const aA = Math.atan2(anti.y - gc.y, anti.x - gc.x);
-          let da = a1 - a0;
-          while (da > Math.PI) da -= Math.PI * 2;
-          while (da < -Math.PI) da += Math.PI * 2;
-          let aa = aA - a0;
-          while (aa > Math.PI) aa -= Math.PI * 2;
-          while (aa < -Math.PI) aa += Math.PI * 2;
-          const dir = (aa * da > 0) ? 1 : -1;   // 往夜侧那边绕
-          const steps = 36;
-          let d2 = a1 - a0;
-          if (dir > 0 && d2 > 0) d2 -= Math.PI * 2;
-          if (dir < 0 && d2 < 0) d2 += Math.PI * 2;
-          for (let k = 1; k <= steps; k++) {
-            const a = a0 + d2 * (k / steps);
-            c.lineTo(gc.x + Math.cos(a) * Rp * 1.02, gc.y + Math.sin(a) * Rp * 1.02);
-          }
-          c.closePath();
-          c.fillStyle = 'rgba(4,10,22,.72)';
-          c.fill();
-          c.restore();
+      const TAU = Math.PI * 2;
+      const norm2 = (x) => { x %= TAU; if (x < 0) x += TAU; return x; };
+      const arcLen = (a, b) => norm2(b - a);
+      const inArc = (a, b, x) => norm2(x - a) <= arcLen(a, b);
+
+      // 晨昏线在球面上的可见段（球体遮挡会把它切成若干段，取最长一段）
+      const termSegments = () => {
+        const pts = terminatorPoints(sun, R * 1.004);
+        const segs = [];
+        let cur = [];
+        for (const q of pts) {
+          const pj = T.project(cm, q.v, w, h);
+          // 既要投影成功，也要在球的正面（背面会被球体挡住）
+          const vm = T.norm(T.sub(cm.eye, q.v));
+          const facing = T.dot(T.norm(q.v), vm) > 0.04;
+          if (pj.on && facing) cur.push({ q, pj });
+          else { if (cur.length) segs.push(cur); cur = []; }
         }
+        if (cur.length) segs.push(cur);
+        // 首尾可能同一段（绕了一圈）
+        if (segs.length > 1) {
+          const a = segs[0], b = segs[segs.length - 1];
+          if (a.length && b.length) {
+            const d = Math.hypot(a[0].pj.x - b[b.length - 1].pj.x, a[0].pj.y - b[b.length - 1].pj.y);
+            if (d < 12) { segs[0] = b.concat(a); segs.pop(); }
+          }
+        }
+        segs.sort((x, y) => y.length - x.length);
+        return segs[0] || [];
+      };
+      const tseg = termSegments();
+
+      // 夜半球：逐面片判断（朝相机 且 背光），不依赖全局方向
+      {
+        const stepLat = 6;
+        let lit = 0;
+        const q = [];
+        for (let la = -90; la < 90; la += stepLat) {
+          for (let lo = -180; lo < 180; lo += stepLat * 1.4) {
+            const cen = E.latLonToPoint(la + stepLat / 2, lo + stepLat * 0.7, R);
+            const n = T.norm(cen);
+            if (T.dot(n, sun) >= -0.01) continue;                 // 昼
+            const toEye = T.norm(T.sub(cm.eye, cen));
+            if (T.dot(n, toEye) <= 0.02) continue;                // 背向相机
+            const a = T.project(cm, E.latLonToPoint(la, lo, R * 0.999), w, h);
+            const b = T.project(cm, E.latLonToPoint(la, lo + stepLat * 1.4, R * 0.999), w, h);
+            const d = T.project(cm, E.latLonToPoint(la + stepLat, lo + stepLat * 1.4, R * 0.999), w, h);
+            const e2 = T.project(cm, E.latLonToPoint(la + stepLat, lo, R * 0.999), w, h);
+            if (!a.on || !b.on || !d.on || !e2.on) continue;
+            q.push([a, b, d, e2]);
+            lit++;
+          }
+        }
+        c.save();
+        c.beginPath();
+        c.arc(gc.x, gc.y, Rp * 1.004, 0, TAU);
+        c.clip();
+        c.fillStyle = 'rgba(5,12,28,.60)';
+        for (const f of q) {
+          c.beginPath();
+          c.moveTo(f[0].x, f[0].y);
+          c.lineTo(f[1].x, f[1].y);
+          c.lineTo(f[2].x, f[2].y);
+          c.lineTo(f[3].x, f[3].y);
+          c.closePath();
+          c.fill();
+        }
+        c.restore();
+        if (window.__ROT_DEBUG__) console.log('night faces', lit);
       }
 
       /* 高光 */
@@ -218,8 +249,20 @@
 
       /* 晨昏线 */
       if (showTerm) {
+        if (tseg.length > 2) {
+          c.save();
+          c.beginPath();
+          c.moveTo(tseg[0].pj.x, tseg[0].pj.y);
+          for (let k = 1; k < tseg.length; k++) c.lineTo(tseg[k].pj.x, tseg[k].pj.y);
+          c.strokeStyle = 'rgba(255,222,130,.96)';
+          c.lineWidth = 2.4;
+          c.lineJoin = 'round';
+          c.shadowColor = 'rgba(255,214,110,.85)';
+          c.shadowBlur = 10;
+          c.stroke();
+          c.restore();
+        }
         const tp = terminatorPoints(sun, R * 1.006);
-        E.surfaceLine(c, cm, w, h, tp.map((q) => q.v), 'rgba(255,214,120,.95)', 2.2);
 
         // 切点 P（晨昏线与纬线相切处）
         let hi = tp[0], lo = tp[0];
@@ -286,8 +329,8 @@
           c.fill();
           c.restore();
           if (showLabel) {
-            U.text(c, '自转方向（自西向东）', e0.x + 14, e0.y - 10, {
-              size: 9.5, weight: 600, color: 'rgba(140,245,225,.95)'
+            U.text(c, '自转方向：自西向东', e0.x - 46, e0.y + 18, {
+              size: 9.5, align: 'center', weight: 600, color: 'rgba(140,245,225,.92)'
             });
           }
         }
@@ -302,7 +345,7 @@
           c.fillStyle = 'rgba(255,225,120,.95)';
           c.fill();
           if (showLabel) {
-            U.text(c, '直射点', q.x, q.y + 16, { size: 9.5, align: 'center', color: 'rgba(255,230,150,.95)' });
+            U.text(c, '直射点', q.x + 16, q.y - 6, { size: 9.5, align: 'center', color: 'rgba(255,230,150,.95)' });
           }
         }
       }
@@ -372,7 +415,7 @@
         view = ['side', 'north', 'south'][i];
         if (view === 'north') { cam.pitch = 1.15; cam.yaw = -1.57; }
         else if (view === 'south') { cam.pitch = -1.15; cam.yaw = -1.57; }
-        else { cam.pitch = 0.18; cam.yaw = -0.9; }
+        else { cam.pitch = 0.20; cam.yaw = U.rad(24); }
       }
     });
 
