@@ -216,7 +216,7 @@
       }
 
       // 赤道文字
-      U.text(c, '赤道', e1.x - 30, oy + e0.y - 8, { size: 8.5, color: 'rgba(255,190,140,.5)' });
+      U.text(c, '赤道', e1.x - 44, oy + e0.y + 12, { size: 8, color: 'rgba(255,190,140,.38)' });
 
       // 洋流
       for (let ci = 0; ci < CURRENTS.length; ci++) {
@@ -273,14 +273,30 @@
           nx /= LL; ny /= LL;
           if (ny > 0) { nx = -nx; ny = -ny; }        // 统一往上方偏
           const OFF = 16;
-          const lx2 = U.clamp(mid.x + nx * OFF, 84, w - 84);
-          const ly2 = mid.y + ny * OFF;
           const fs = isSel ? 10.5 : 9;
           const twd = cur.name.length * fs + 12;
-          const box = { x0: lx2 - twd / 2, x1: lx2 + twd / 2, y0: ly2 - 9.5, y1: ly2 + 9.5 };
-          const clash = labelBoxes.some((q) =>
-            box.x0 < q.x1 && box.x1 > q.x0 && box.y0 < q.y1 && box.y1 > q.y0);
-          if (!clash || isSel || isHov) {
+          // 撞了不丢，换四个候选位置再试；全撞才放弃
+          const cand = [
+            [nx * OFF, ny * OFF],
+            [nx * OFF, ny * OFF + 21],
+            [nx * OFF * 1.9, ny * OFF - 15],
+            [-nx * OFF * 0.8, ny * OFF + 36]
+          ];
+          let lx2 = null, ly2 = null, box = null;
+          for (const [dx, dy] of cand) {
+            const tx = U.clamp(mid.x + dx, 84, w - 84);
+            const ty = mid.y + dy;
+            const b = { x0: tx - twd / 2, x1: tx + twd / 2, y0: ty - 9.5, y1: ty + 9.5 };
+            const hit = labelBoxes.some((q) =>
+              b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0);
+            if (!hit) { lx2 = tx; ly2 = ty; box = b; break; }
+          }
+          if (lx2 !== null || isSel || isHov) {
+            if (lx2 === null) {
+              lx2 = U.clamp(mid.x + nx * OFF, 84, w - 84);
+              ly2 = mid.y + ny * OFF;
+              box = { x0: lx2 - twd / 2, x1: lx2 + twd / 2, y0: ly2 - 9.5, y1: ly2 + 9.5 };
+            }
             labelBoxes.push(box);
             c.save();
             U.roundRect(c, box.x0, box.y0, twd, 19, 5);
