@@ -141,12 +141,16 @@
     a.innerHTML = `
       <div class="card-thumb">
         <img src="${(window.__THUMBS__ && window.__THUMBS__[m.id]) || `assets/img/thumbs/${m.id}.jpg`}" alt="${m.title} 预览" loading="lazy" decoding="async" />
+        ${m.kind ? `<span class="thumb-kind">${m.kind}</span>` : ''}
       </div>
       <div class="card-top">
         <span class="card-icon">${icon(cat.icon, 24)}</span>
         <span class="card-time">${String((idx ?? 0) + 1).padStart(2, '0')} · ${m.minutes} 分钟</span>
       </div>
-      <span class="tag">${m.tag}</span>
+      <div class="card-meta">
+        <span class="tag">${m.tag}</span>
+        ${m.chapter ? `<span class="card-chapter">${m.chapter}</span>` : ''}
+      </div>
       <h3>${m.title}</h3>
       <p>${m.desc}</p>
       <span class="card-foot">开始探究 ${icon('arrow', 15)}</span>`;
@@ -180,15 +184,18 @@
           <span class="chip">适用 <b>高一 · 高二</b></span>
           <span class="chip"><b>${catCount}</b> 大知识板块</span>
           <span class="chip"><b>${modelCount}</b> 个交互模型</span>
+          <span class="chip"><b>1</b> 个计算工具</span>
           <span class="chip">手机 / 平板 / 电脑通用</span>
         </div>
         <div class="hero-cta">
           <a class="btn btn-primary" href="#/models">进入模型库 ${icon('arrow', 17)}</a>
           <a class="btn btn-ghost" href="#/model/seasons">先看一个例子</a>
+          <a class="btn btn-ghost" href="#/tool/sun">${icon('sun', 16)} 算一算太阳高度</a>
         </div>
         <div class="stats">
           <div class="stat"><b>${modelCount}</b><span>交互模型</span></div>
           <div class="stat"><b>${catCount}</b><span>知识板块</span></div>
+          <div class="stat"><b>1</b><span>计算工具</span></div>
           <div class="stat"><b>0</b><span>第三方依赖</span></div>
           <div class="stat"><b>100%</b><span>可离线运行</span></div>
         </div>
@@ -254,20 +261,61 @@
     head.innerHTML = `
       <a class="backlink" href="#/">${icon('back', 16)} 返回首页</a>
       <h1>全部交互模型</h1>
-      <p class="subtitle">按板块筛选，或直接打开任意一个模型开始探究。</p>`;
+      <p class="subtitle">按板块筛选、按关键词搜索，或直接打开任意一个模型开始探究。搜索框里输入「洋流」「昼夜」「权重」都能命中。</p>
+      <div class="lib-tools">
+        <a class="btn btn-ghost btn-sm" href="#/tool/sun">${G.icon('sun', 16)} 地球运动计算器</a>
+        <span class="lib-tools-note">输入纬度与日期，直接算出正午太阳高度与昼长</span>
+      </div>`;
     sec.append(head);
+
+    // 搜索栏 + 结果计数
+    const bar = document.createElement('div');
+    bar.className = 'lib-bar';
+    bar.innerHTML = `
+      <label class="lib-search">
+        <span class="lib-search-ico">${icon('globe', 16)}</span>
+        <input type="search" id="libSearch" placeholder="搜索模型、知识点或教材章节…" autocomplete="off" spellcheck="false" />
+        <button class="lib-clear" type="button" aria-label="清空搜索" hidden>×</button>
+      </label>
+      <span class="lib-count" id="libCount"></span>`;
+    sec.append(bar);
 
     const filters = document.createElement('div');
     filters.className = 'filters';
     const grid = document.createElement('div');
     grid.className = 'grid';
 
+    let curCat = 'all';
+    let keyword = '';
+
     const allCats = [{ key: 'all', name: '全部', color: '#22d3ee' }].concat(G.categories);
-    const render = (key) => {
+
+    const match = (m) => {
+      if (curCat !== 'all' && m.cat !== curCat) return false;
+      const kw = keyword.trim().toLowerCase();
+      if (!kw) return true;
+      const hay = [m.title, m.subtitle, m.desc, m.tag, m.kind, m.chapter, m.insight]
+        .filter(Boolean).join(' ').toLowerCase();
+      return kw.split(/\s+/).every((w) => hay.indexOf(w) >= 0);
+    };
+
+    const render = () => {
+      const list = G.models.filter(match);
       grid.innerHTML = '';
-      G.models
-        .filter((m) => key === 'all' || m.cat === key)
-        .forEach((m, i) => grid.append(card(m, i)));
+      list.forEach((m, i) => grid.append(card(m, i)));
+      const cnt = bar.querySelector('#libCount');
+      if (cnt) {
+        cnt.textContent = (curCat === 'all' && !keyword.trim())
+          ? `共 ${list.length} 个模型`
+          : `筛出 ${list.length} / ${G.models.length} 个`;
+      }
+      if (!list.length) {
+        grid.innerHTML = `
+          <div class="lib-empty">
+            <b>没有匹配的模型</b>
+            <p>换个词试试，例如「环流」「等高线」「区位」「必修一」；也可以点上面的「全部」看所有模型。</p>
+          </div>`;
+      }
     };
 
     allCats.forEach((c, i) => {
@@ -278,12 +326,27 @@
       b.addEventListener('click', () => {
         filters.querySelectorAll('.filter-btn').forEach((x) => x.classList.remove('active'));
         b.classList.add('active');
-        render(c.key);
+        curCat = c.key;
+        render();
       });
       filters.append(b);
     });
 
-    render('all');
+    // 搜索交互
+    const input = bar.querySelector('#libSearch');
+    const clearBtn = bar.querySelector('.lib-clear');
+    const syncClear = () => { if (clearBtn) clearBtn.hidden = !input.value; };
+    input.addEventListener('input', () => { keyword = input.value; syncClear(); render(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { input.value = ''; keyword = ''; syncClear(); render(); input.blur(); }
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        input.value = ''; keyword = ''; syncClear(); render(); input.focus();
+      });
+    }
+
+    render();
     sec.append(filters, grid);
     return sec;
   };
@@ -706,6 +769,9 @@
     } else if (parts[0] === 'credits') {
       view = renderCredits();
       navName = 'credits';
+    } else if (parts[0] === 'tool' && parts[1] === 'sun') {
+      view = G.renderSunCalc();
+      navName = 'models';
     } else if (parts[0] === 'model' && parts[1]) {
       view = renderModel(parts[1]);
       navName = 'models';
@@ -741,6 +807,7 @@
     else if (parts[0] === 'credits') document.title = `素材与工具 · ${G.site.title}`;
     else if (parts[0] === 'about') document.title = `关于 · ${G.site.title}`;
     else if (parts[0] === 'models') document.title = `全部模型 · ${G.site.title}`;
+    else if (parts[0] === 'tool') document.title = `地球运动计算器 · ${G.site.title}`;
     else document.title = G.site.title;
   };
 
