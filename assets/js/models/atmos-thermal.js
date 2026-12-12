@@ -9,8 +9,8 @@
   const SCENES = [
     {
       id: 'basic', name: '基本原理',
-      left: { t: '冷', color: '#38bdf8', name: '冷却' },
-      right: { t: '热', color: '#fb923c', name: '受热' },
+      left: { t: '冷', color: '#38bdf8', name: '冷' },
+      right: { t: '热', color: '#fb923c', name: '热' },
       ground: '均质地面',
       note: '受热处空气上升，冷却处空气下沉；同一水平面产生气压差，空气由高压流向低压。'
     },
@@ -118,18 +118,26 @@
       drawHeat(c, xR, groundY, SC().right.color, tRight, t);
       drawHeat(c, xL, groundY, SC().left.color, tLeft, t, true);
 
-      // 地面标签
-      U.text(c, SC().left.name, xL * 0.5, groundY + 18, {
-        size: narrow ? 9 : 10.5, align: 'center', color: U.rgba(SC().left.color, 0.95), weight: 600
+      // 地面标签：以气压为主，冷热／场景名 ＋ 温度 作小字
+      const risingNow = tRight > tLeft;          // 右侧更热 → 右侧气流上升
+      const lLabel = risingNow ? '高压' : '低压';
+      const rLabel = risingNow ? '低压' : '高压';
+      const cHigh = '#f87171', cLow = '#60a5fa';
+      const lx = xL * 0.5, rx = w - (w - xR) * 0.5;
+
+      U.text(c, lLabel, lx, groundY + 19, {
+        size: narrow ? 11.5 : 13, align: 'center', weight: 800,
+        color: lLabel === '高压' ? cHigh : cLow
       });
-      U.text(c, `${tLeft.toFixed(0)} ℃`, xL * 0.5, groundY + 33, {
-        size: narrow ? 10 : 11, align: 'center', color: 'rgba(200,220,245,.8)', family: 'ui-monospace, monospace'
+      U.text(c, `${SC().left.name} · ${tLeft.toFixed(0)} ℃`, lx, groundY + 33, {
+        size: narrow ? 8.5 : 9.5, align: 'center', color: U.rgba(SC().left.color, 0.95)
       });
-      U.text(c, SC().right.name, w - (w - xR) * 0.5, groundY + 18, {
-        size: narrow ? 9 : 10.5, align: 'center', color: U.rgba(SC().right.color, 0.95), weight: 600
+      U.text(c, rLabel, rx, groundY + 19, {
+        size: narrow ? 11.5 : 13, align: 'center', weight: 800,
+        color: rLabel === '高压' ? cHigh : cLow
       });
-      U.text(c, `${tRight.toFixed(0)} ℃`, w - (w - xR) * 0.5, groundY + 33, {
-        size: narrow ? 10 : 11, align: 'center', color: 'rgba(200,220,245,.8)', family: 'ui-monospace, monospace'
+      U.text(c, `${SC().right.name} · ${tRight.toFixed(0)} ℃`, rx, groundY + 33, {
+        size: narrow ? 8.5 : 9.5, align: 'center', color: U.rgba(SC().right.color, 0.95)
       });
 
       /* ---- 环流 ---- */
@@ -180,17 +188,13 @@
 
       /* ---- 垂直运动标注 ---- */
       const upX = xR, downX = xL;
-      const rising = tRight > tLeft;
+      const rising = risingNow;
       drawVertical(c, rising ? upX : downX, groundY - 20, yTop + 30, true, U.rgba(SC()[rising ? 'right' : 'left'].color, 0.9), narrow);
       drawVertical(c, rising ? downX : upX, yTop + 30, groundY - 20, false, U.rgba(SC()[rising ? 'left' : 'right'].color, 0.9), narrow);
 
       /* ---- 气压标注 ---- */
       if (showPressure) {
-        const highLeft = rising;   // 右侧受热上升 → 近地面右侧低压、左侧高压
-        // 近地面
-        pressureLabel(c, rising ? xL : xR, groundY - 42, '高压', '#f87171', narrow);
-        pressureLabel(c, rising ? xR : xL, groundY - 42, '低压', '#60a5fa', narrow);
-        // 高空（相反）
+        // 高空气压与近地面相反：上升处高空为高压
         pressureLabel(c, rising ? xL : xR, yTop + 10, '低压', '#60a5fa', narrow);
         pressureLabel(c, rising ? xR : xL, yTop + 10, '高压', '#f87171', narrow);
       }
@@ -204,10 +208,17 @@
       // 近地面风
       const windDir = rising ? -1 : 1;
       if (yBot > yTop + 40) {
-        U.arrow(c, rising ? xR - 60 : xL + 60, yBot + 8, rising ? xL + 60 : xR - 60, yBot + 8,
-          'rgba(200,225,255,.55)', 1.4, 6);
-        U.text(c, SC().id === 'sea' ? (rising ? '近地面风：陆地 → 海洋' : '近地面风：海洋 → 陆地') : SC().id === 'city' ? '近地面风：郊区 → 城市' : '近地面风：冷处 → 热处', w * 0.5, yBot + 24, {
-          size: 9.5, align: 'center', color: 'rgba(180,205,240,.7)'
+        // 近地面风由高压吹向低压：右侧上升（右低压）时从右往左吹
+        const fromLeft = rising;   // true = 左（高压）→ 右（低压）
+        U.arrow(c, fromLeft ? xL + 60 : xR - 60, yBot + 8, fromLeft ? xR - 60 : xL + 60, yBot + 8,
+          'rgba(200,225,255,.62)', 1.6, 7);
+        const windTxt = SC().id === 'sea'
+          ? (rising ? '近地面风（海风）：海洋 → 陆地' : '近地面风（陆风）：陆地 → 海洋')
+          : SC().id === 'city'
+            ? (rising ? '近地面风：郊区 → 城市' : '近地面风：城市 → 郊区')
+            : '近地面风：高压 → 低压';
+        U.text(c, windTxt, w * 0.5, yBot + 24, {
+          size: 9.5, align: 'center', color: 'rgba(190,215,250,.85)', weight: 600
         });
       }
     };
