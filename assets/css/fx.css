@@ -258,3 +258,297 @@ main {
 }
 
 
+
+/* =========================================================
+   模型库升级：类型角标 / 教材定位 / 搜索栏（参考地理视界的信息组织方式）
+   ========================================================= */
+
+.card-meta{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 11px;
+}
+.card-meta .tag{ align-self: center; }
+.card-chapter{
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .04em;
+  color: var(--text-3);
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px dashed rgba(148,180,255,.2);
+  white-space: nowrap;
+}
+
+/* 缩略图左上角的类型角标 */
+.card-thumb{ position: relative; }
+.thumb-kind{
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 2;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .08em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: rgba(226,240,255,.94);
+  background: rgba(8,14,26,.72);
+  border: 1px solid rgba(148,180,255,.28);
+  backdrop-filter: blur(6px);
+}
+
+/* 搜索栏 */
+.lib-bar{
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 2px 0 18px;
+}
+.lib-search{
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 340px;
+  min-width: 240px;
+  max-width: 620px;
+  height: 46px;
+  padding: 0 12px 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(148,180,255,.045);
+  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+.lib-search:hover{ background: rgba(148,180,255,.07); }
+.lib-search:focus-within{
+  border-color: rgba(34,211,238,.5);
+  box-shadow: 0 0 0 3px rgba(34,211,238,.1);
+  background: rgba(34,211,238,.05);
+}
+.lib-search-ico{ display: flex; color: var(--text-3); flex: 0 0 auto; }
+.lib-search input{
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: rgba(232,240,255,.95);
+}
+.lib-search input::placeholder{ color: var(--text-3); }
+.lib-search input::-webkit-search-cancel-button{ display: none; }
+.lib-clear{
+  flex: 0 0 auto;
+  width: 22px; height: 22px;
+  display: grid; place-items: center;
+  border: none; border-radius: 50%;
+  background: rgba(148,180,255,.14);
+  color: rgba(232,240,255,.8);
+  font-size: 14px; line-height: 1;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease;
+}
+.lib-clear[hidden]{ display: none; }
+.lib-clear:hover{ background: rgba(255,120,120,.28); color: #fff; }
+.lib-count{
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .04em;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* 空状态 */
+.lib-empty{
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 64px 24px 72px;
+  border: 1px dashed rgba(148,180,255,.18);
+  border-radius: 16px;
+  background: rgba(148,180,255,.03);
+}
+.lib-empty b{
+  display: block;
+  font-size: 16px;
+  color: rgba(232,240,255,.9);
+  margin-bottom: 8px;
+}
+.lib-empty p{ margin: 0; font-size: 13.5px; color: var(--text-3); line-height: 1.8; }
+
+@media (max-width: 620px){
+  .lib-search{ flex: 1 1 100%; max-width: none; }
+  .lib-count{ font-size: 11px; }
+}
+
+/* =========================================================
+   工具页 · 地球运动计算器
+   ========================================================= */
+.lib-tools{
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.btn-sm{ padding: 9px 16px !important; font-size: 13px !important; }
+.lib-tools-note{ font-size: 12.5px; color: var(--text-3); }
+
+.sun-tool{
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, .95fr);
+  gap: 22px;
+  margin-top: 26px;
+  align-items: start;
+}
+@media (max-width: 900px){
+  .sun-tool{ grid-template-columns: 1fr; }
+}
+
+.sun-stage{
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(34,211,238,.07), transparent 60%),
+    rgba(8,14,26,.55);
+  padding: 14px 14px 10px;
+}
+.sun-canvas-wrap{
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 240px;
+}
+.sun-canvas-wrap canvas{ display: block; width: 100%; height: 100%; }
+.sun-hint{
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-family: var(--mono);
+  padding: 6px 0 2px;
+  letter-spacing: .02em;
+}
+
+.sun-panel{
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(148,180,255,.035);
+  padding: 20px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.sun-ctrl{ display: flex; flex-direction: column; gap: 9px; }
+.sun-label{
+  font-size: 12.5px;
+  color: var(--text-3);
+  letter-spacing: .06em;
+  font-family: var(--mono);
+}
+.sun-row{ display: flex; align-items: center; gap: 12px; }
+.sun-row input[type="range"]{
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: #22d3ee;
+  height: 4px;
+}
+.sun-out{
+  flex: 0 0 auto;
+  min-width: 96px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: rgba(232,240,255,.95);
+}
+.sun-quick{ display: flex; flex-wrap: wrap; gap: 7px; }
+.sun-quick button{
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(148,180,255,.05);
+  color: var(--text-3);
+  cursor: pointer;
+  transition: all .18s ease;
+}
+.sun-quick button:hover{
+  color: #dff4ff;
+  border-color: rgba(34,211,238,.45);
+  background: rgba(34,211,238,.1);
+}
+
+.sun-readouts{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.sun-ro{
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(148,180,255,.045);
+}
+.sun-ro span{ font-size: 11px; color: var(--text-3); letter-spacing: .03em; }
+.sun-ro b{
+  font-family: var(--mono);
+  font-size: 14px;
+  color: #eaf4ff;
+  font-weight: 600;
+}
+
+.sun-note{
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: rgba(210,226,246,.86);
+  padding: 11px 13px;
+  border-radius: 10px;
+  border-left: 3px solid #f0a020;
+  background: rgba(240,160,32,.08);
+}
+
+/* 课堂例题 */
+.sun-egs{
+  margin-top: 26px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(148,180,255,.03);
+  padding: 18px 20px 20px;
+}
+.sun-egs-head{ display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.sun-egs-head b{ font-size: 15px; color: rgba(232,240,255,.95); }
+.sun-egs-head span{ font-size: 12px; color: var(--text-3); }
+.sun-egs-grid{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 11px;
+}
+.sun-egs-grid button{
+  text-align: left;
+  font-family: inherit;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(148,180,255,.04);
+  cursor: pointer;
+  transition: all .18s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sun-egs-grid button:hover{
+  border-color: rgba(34,211,238,.45);
+  background: rgba(34,211,238,.08);
+  transform: translateY(-1px);
+}
+.sun-egs-grid b{ font-size: 13px; color: #e8f4ff; font-weight: 600; }
+.sun-egs-grid span{ font-size: 11.5px; color: var(--text-3); line-height: 1.5; }
