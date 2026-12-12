@@ -9688,30 +9688,52 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
   const FACTORS = [
     { key: 'trans', name: '交通', color: '#38bdf8', unit: '', desc: '公路、铁路、港口的可达性' },
-    { key: 'market', name: '市场', color: '#f0a020', unit: '', desc: '到消费市场的距离与需求量' },
-    { key: 'labor', name: '劳动力', color: '#4ade80', unit: '', desc: '劳动力数量、素质与工资水平' },
-    { key: 'energy', name: '动力/能源', color: '#fb7185', unit: '', desc: '电力、燃料等能源供应' },
-    { key: 'env', name: '环境', color: '#a78bfa', unit: '', desc: '环境容量与污染控制要求' }
+    { key: 'market', name: '市场', color: '#f0a020', unit: '', desc: '到消费市场的距离与规模' },
+    { key: 'labor', name: '劳动力', color: '#4ade80', unit: '', desc: '劳动力的数量、价格与技能' },
+    { key: 'energy', name: '能源/原料', color: '#fb7185', unit: '', desc: '电力、燃料与原料供应' },
+    { key: 'env', name: '环境', color: '#a78bfa', unit: '', desc: '环境容量与污染的约束' },
+    { key: 'tech', name: '技术', color: '#22d3ee', unit: '', desc: '技术、人才与信息的接近程度' },
+    { key: 'cluster', name: '集聚', color: '#f472b6', unit: '', desc: '配套产业与协作企业的集中度' }
   ];
 
-  const PRESETS = [
+  // 四类工厂：从手工小作坊到智能工厂，各自的要素结构完全不同
+  const ARCH = [
     {
-      id: 'steel', name: '钢铁厂', weights: { trans: 0.9, market: 0.4, labor: 0.4, energy: 1.0, env: 0.5 },
-      note: '钢铁厂需要大量能源与原料运输，多靠近煤铁产地或交通枢纽，同时要避开城区上风向。'
+      id: 'craft', name: '手工小作坊',
+      base: { trans: 0.20, market: 0.45, labor: 0.50, energy: 0.10, env: 0.15, tech: 0.05, cluster: 0.15 },
+      note: '几十个人的小作坊：靠手艺和便宜的劳动力吃饭，产品就近卖，几乎不考虑环境和技术。'
     },
     {
-      id: 'bakery', name: '面包厂', weights: { trans: 0.5, market: 1.0, labor: 0.3, energy: 0.2, env: 0.2 },
-      note: '面包保质期短、运输成本高，属于市场指向型，应靠近消费市场。'
+      id: 'semi', name: '半机械化',
+      base: { trans: 0.40, market: 0.50, labor: 0.55, energy: 0.35, env: 0.20, tech: 0.20, cluster: 0.30 },
+      note: '有机器但还要大量工人：开始看重运输和电，劳动力成本仍然是生死线。'
     },
     {
-      id: 'school', name: '学校', weights: { trans: 0.5, market: 0.9, labor: 0.5, energy: 0.1, env: 0.9 },
-      note: '学校要服务居民、环境安静、交通便利，属于公共服务业区位。'
+      id: 'auto', name: '高度自动化',
+      base: { trans: 0.55, market: 0.50, labor: 0.25, energy: 0.50, env: 0.35, tech: 0.60, cluster: 0.45 },
+      note: '机器换人：用工人数掉下来，技术和稳定电力顶上来，配套厂家要近。'
     },
     {
-      id: 'chip', name: '芯片厂', weights: { trans: 0.7, market: 0.3, labor: 1.0, energy: 0.5, env: 0.6 },
-      note: '芯片厂对高技术人才（劳动力素质）要求极高，同时需要洁净环境。'
+      id: 'smart', name: '智能工厂',
+      base: { trans: 0.50, market: 0.55, labor: 0.20, energy: 0.45, env: 0.45, tech: 0.80, cluster: 0.60 },
+      note: '黑灯工厂：靠技术、数据和供应链，普通劳动力几乎不影响选址，环保是硬约束。'
     }
   ];
+
+  // 同一类工厂，不同年代各要素的分量也在变
+  const ERA = {
+    trans: [0.70, 1.30],
+    market: [0.80, 1.35],
+    labor: [1.60, 0.55],
+    energy: [1.30, 0.85],
+    env: [0.35, 1.50],
+    tech: [0.15, 1.80],
+    cluster: [0.50, 1.35]
+  };
+  const eraMul = (k, u) => {
+    const e = ERA[k] || [1, 1];
+    return e[0] + (e[1] - e[0]) * u;
+  };
 
   G.models_impl = G.models_impl || {};
 
@@ -9723,12 +9745,33 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       hintRight: '栅格评价 · 分值越高越优'
     });
 
-    const weights = { trans: 0.7, market: 0.6, labor: 0.5, energy: 0.6, env: 0.5 };
-    let preset = 0;
+    let archIdx = 0;
+    let yearU = 0.55;                 // 0 = 1950 年，1 = 2025 年
+    let weights = {};
+
+    // 权重 = 该类型的基础结构 × 该年代各要素的分量，然后归一化（合计恒为 1）
+    const computeWeights = () => {
+      const base = ARCH[archIdx].base;
+      const raw = {};
+      let sum = 0;
+      for (const f of FACTORS) {
+        const v = Math.max(0.02, (base[f.key] || 0.1) * eraMul(f.key, yearU));
+        raw[f.key] = v;
+        sum += v;
+      }
+      for (const f of FACTORS) raw[f.key] = raw[f.key] / sum;
+      return raw;
+    };
+    const renorm = () => {
+      let sum = 0;
+      for (const f of FACTORS) sum += weights[f.key];
+      if (sum <= 0) { weights = computeWeights(); return; }
+      for (const f of FACTORS) weights[f.key] = weights[f.key] / sum;
+    };
+    weights = computeWeights();
     let selected = null;
     let best = null;
     let hover = null;
-    let jobType = 'steel';
 
     // 设施点
     const CITY = { x: 0.62, y: 0.44, r: 0.16 };        // 市场（城市中心）
@@ -9772,6 +9815,19 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       const upwind = U.clamp((y - 0.36) / 0.25, 0, 1) * U.clamp((0.5 - x) / 0.3, 0, 1);
       return U.clamp(envSafe * 0.7 + nearPark * 0.3 - upwind * 0.35, 0, 1);
     };
+    const scoreTech = (x, y) => {
+      // 技术、人才靠近城区与研究机构
+      const dCity = Math.hypot((x - CITY.x) * 0.9, (y - CITY.y) * 0.9);
+      const nearCollege = U.clamp(1 - Math.hypot(x - 0.70, y - 0.28) / 0.42, 0, 1);
+      return U.clamp(0.65 * (1 - dCity / 0.52) + 0.35 * nearCollege, 0, 1);
+    };
+    const scoreCluster = (x, y) => {
+      // 集聚：靠近干道、铁路和既有产业区，协作半径短
+      const dRoad = 1 - U.clamp(Math.abs(y - ROAD.y) / 0.26, 0, 1);
+      const dRail = 1 - U.clamp(Math.abs(x - RAIL.x) / 0.34, 0, 1);
+      const nearZone = U.clamp(1 - Math.hypot(x - 0.40, y - 0.50) / 0.40, 0, 1);
+      return U.clamp(0.35 * dRoad + 0.25 * dRail + 0.40 * nearZone, 0, 1);
+    };
 
     const totalScore = (x, y) => {
       const s = {
@@ -9779,7 +9835,9 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
         market: scoreMarket(x, y),
         labor: scoreLabor(x, y),
         energy: scoreEnergy(x, y),
-        env: scoreEnv(x, y)
+        env: scoreEnv(x, y),
+        tech: scoreTech(x, y),
+        cluster: scoreCluster(x, y)
       };
       let sum = 0, wsum = 0;
       for (const f of FACTORS) { sum += s[f.key] * weights[f.key]; wsum += weights[f.key]; }
@@ -10055,38 +10113,58 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
 
     /* ---- 控制区 ---- */
     const ctrls = U.el('div', 'controls');
-    const presetSeg = U.segmented({
-      label: '工厂类型预设', accent,
-      options: PRESETS.map((p) => ({ label: p.name })),
+
+    const sliders = {};
+
+    const refreshSliders = () => {
+      for (const f of FACTORS) {
+        if (sliders[f.key]) sliders[f.key].set(weights[f.key]);
+      }
+    };
+
+    const archSeg = U.segmented({
+      label: '工厂类型', accent,
+      options: ARCH.map((a) => ({ label: a.name })),
       value: 0,
       onChange: (i) => {
-        preset = i;
-        jobType = PRESETS[i].id;
-        const ws = PRESETS[i].weights;
-        for (const f of FACTORS) {
-          weights[f.key] = ws[f.key];
-          sliders[f.key].set(ws[f.key]);
-        }
+        archIdx = i;
+        weights = computeWeights();
+        refreshSliders();
         best = findBest();
         update();
       }
     });
-    ctrls.append(presetSeg.el);
+    ctrls.append(archSeg.el);
 
-    const sliders = {};
+    const eraRow = U.slider({
+      label: '发展年代', min: 0, max: 1, step: 0.01, value: yearU,
+      format: (v) => String(Math.round(1950 + v * 75)) + ' 年',
+      accent: '#22d3ee',
+      onInput: (v) => {
+        yearU = v;
+        weights = computeWeights();
+        refreshSliders();
+        best = findBest();
+        update();
+      }
+    });
+    ctrls.append(eraRow.el);
+
     for (const f of FACTORS) {
-      const s = U.slider({
-        label: f.name + ' 权重', min: 0, max: 1, step: 0.05, value: weights[f.key],
-        format: (v) => v.toFixed(2),
+      const s2 = U.slider({
+        label: f.name + ' 权重', min: 0, max: 1, step: 0.01, value: weights[f.key],
+        format: (v) => Math.round(v * 100) + '%',
         accent: f.color,
         onInput: (v) => {
-          weights[f.key] = v;
+          weights[f.key] = Math.max(0.01, v);
+          renorm();
+          refreshSliders();
           best = findBest();
           update();
         }
       });
-      sliders[f.key] = s;
-      ctrls.append(s.el);
+      sliders[f.key] = s2;
+      ctrls.append(s2.el);
     }
     shell.append(ctrls);
 
@@ -10094,7 +10172,8 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       { key: 'best', label: '最优区位得分' },
       { key: 'pos', label: '最优位置' },
       { key: 'type', label: '当前类型' },
-      { key: 'dom', label: '主导因素' }
+      { key: 'dom', label: '主导因素' },
+      { key: 'sum', label: '权重合计' }
     ]);
     shell.append(ro.el);
 
@@ -10106,12 +10185,18 @@ window.GEO.landData = [[[-5957,-8004],[-6016,-8100],[-6449,-8092],[-6629,-8026],
       const ns = dy < -0.08 ? '北' : dy > 0.08 ? '南' : '';
       const ew = dx < -0.08 ? '西' : dx > 0.08 ? '东' : '';
       ro.set('pos', (ew + ns || '城市附近') + '侧');
-      ro.set('type', PRESETS[preset].name);
+      ro.set('type', ARCH[archIdx].name + ' · ' + Math.round(1950 + yearU * 75) + '年');
+      let sw = 0;
+      for (const f of FACTORS) sw += weights[f.key];
+      ro.set('sum', Math.round(sw * 100) + '%');
       // 主导因素
       let dom = FACTORS[0], dv = -1;
       for (const f of FACTORS) if (weights[f.key] > dv) { dv = weights[f.key]; dom = f; }
       ro.set('dom', dom.name);
-      noteEl.textContent = PRESETS[preset].note + ' 提示：没有任何一种区位是绝对最优的，最优取决于你给各因素赋予的权重。';
+      noteEl.textContent = ARCH[archIdx].note +
+        ' 权重不是拍脑袋定的，它由"什么厂子 + 什么年代"共同决定：同样是工厂，1950 年拼的是劳动力和原料，' +
+        '2025 年拼的是技术、供应链和环境容量。所有因素的权重加起来恒等于 100%，' +
+        '拖动任意一条，其余会自动按比例让位——一个因素变重要，别的必然变次要。';
     };
     update();
     const iv = setInterval(update, 400);
