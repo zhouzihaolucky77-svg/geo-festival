@@ -410,7 +410,7 @@
               <td>其余全部图形</td>
               <td>Canvas 2D 实时绘制</td>
               <td><span class="cr-lic own">本项目原创</span></td>
-              <td>12 个模型、背景星空、HUD</td>
+              <td>13 个模型、背景星空、HUD</td>
             </tr>
           </tbody>
         </table>
@@ -487,7 +487,7 @@
           <div class="cr-card">
             <h3><span class="cr-dot"></span>作者负责</h3>
             <ul>
-              <li>12 个模型的知识点梳理与教学逻辑</li>
+              <li>13 个模型的知识点梳理与教学逻辑</li>
               <li>每个模型交互方式的选择</li>
               <li>地理原理与数值的准确性审核</li>
               <li>多设备实测与问题记录</li>
@@ -505,10 +505,10 @@
         <div class="cr-timeline">
           <div class="cr-tl-item done">
             <span class="cr-tl-ver">v0.1</span><b>平台骨架</b>
-            <p>路由、首页、12 个模型空壳与统一交互框架。</p>
+            <p>路由、首页、13 个模型空壳与统一交互框架。</p>
           </div>
           <div class="cr-tl-item done">
-            <span class="cr-tl-ver">v1.0</span><b>12 个交互模型完成</b>
+            <span class="cr-tl-ver">v1.0</span><b>13 个交互模型完成</b>
             <p>全部模型可运行，无第三方依赖，可离线打开。</p>
           </div>
           <div class="cr-tl-item done">
@@ -616,7 +616,7 @@
             <span class="team-role">网站开发者 · 设计与实现</span>
             <b>${G.site.developer}</b>
             <span class="team-meta">${G.site.school} ${G.site.developerClass}</span>
-            <p>负责全部 12 个模型的知识点梳理、交互设计与学科内容校对，并完成页面搭建、
+            <p>负责全部 13 个模型的知识点梳理、交互设计与学科内容校对，并完成页面搭建、
               多设备测试与作品说明撰写。</p>
           </div>
           <div class="team-card">
