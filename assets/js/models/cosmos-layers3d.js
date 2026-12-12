@@ -120,7 +120,7 @@
       hintRight: '3D 剖切 + 地震波'
     });
 
-    const cam = { yaw: U.rad(128), pitch: 0.14, dist: 2.8 };
+    const cam = { yaw: U.rad(208), pitch: 0.16, dist: 2.95 };
     const light = T.norm(T.v3(-0.5, 0.6, 0.72));
     let selected = 'mantle';
     let hover = null;
@@ -261,7 +261,7 @@
       // 1) 背面
       for (const s of shells) {
         const back = s.faces.filter((f) => T.dot(f.normal, T.norm(T.sub(cm.eye, f.center))) < 0);
-        if (s.L.id !== 'crust') T.drawFaces(c, cm, w, h, back);
+        // 球面由真实地球负责，这里不画
         for (const lon of [cutStart, cutStart + cut]) {
           const qs = cutFace(s.L, lon).map((p) => T.project(cm, p, w, h));
           if (!qs.every((q) => q.on)) continue;
@@ -269,7 +269,7 @@
           c.moveTo(qs[0].x, qs[0].y);
           for (let i = 1; i < qs.length; i++) c.lineTo(qs[i].x, qs[i].y);
           c.closePath();
-          c.fillStyle = U.mix(s.L.color, '#000000', 0.62);
+          c.fillStyle = U.mix(s.L.color, '#000000', 0.18);
           c.fill();
         }
       }
@@ -278,7 +278,25 @@
       for (let k = shells.length - 1; k >= 0; k--) {
         const s = shells[k];
         const front = s.faces.filter((f) => T.dot(f.normal, T.norm(T.sub(cm.eye, f.center))) >= 0);
-        if (s.L.id !== 'crust') T.drawFaces(c, cm, w, h, front);
+        // 同上
+
+        // 层界：截面上的边界线
+        for (const lon of [cutStart, cutStart + cut]) {
+          const ring = [];
+          for (let i = 0; i <= 40; i++) {
+            const lat = -90 + (180 * i) / 40;
+            ring.push(E.latLonToPoint(lat, lon, s.L.r * 1.001));
+          }
+          const rq = ring.map((p) => T.project(cm, p, w, h));
+          if (rq.every((q) => q.on)) {
+            c.beginPath();
+            c.moveTo(rq[0].x, rq[0].y);
+            for (let i = 1; i < rq.length; i++) c.lineTo(rq[i].x, rq[i].y);
+            c.strokeStyle = 'rgba(255,255,255,.34)';
+            c.lineWidth = 1.2;
+            c.stroke();
+          }
+        }
 
         // 剖切面（带径向渐变）
         for (const lon of [cutStart, cutStart + cut]) {
@@ -375,7 +393,9 @@
       // 6) 圈层标注
       LAYERS.forEach((L, li) => {
         const midR = ((L.r + (L.rIn || 0)) / 2) * 0.995;
-        const p = E.latLonToPoint(62 - li * 36, cutStart + 6, midR);
+        // 标签沿子午线错开：地壳/地幔在上，外核/内核往下拉，避免叠在一起
+        const latPick = [62, 8, -50, -84][li] ?? 0;
+        const p = E.latLonToPoint(latPick, cutStart + 6, midR);
         const q = T.project(cm, p, w, h);
         if (!q.on) return;
         const isSel = selected === L.id;
@@ -383,12 +403,13 @@
         c.strokeStyle = isSel ? '#fff' : U.rgba(L.color, 0.85);
         c.lineWidth = isSel ? 1.6 : 1;
         c.beginPath();
+        const dx = 22 + li * 26;      // 越靠内的层，引线越长，标签才不叠
         c.moveTo(q.x, q.y);
-        c.lineTo(q.x + 22, q.y - 8);
-        c.lineTo(q.x + 44, q.y - 8);
+        c.lineTo(q.x + dx * 0.5, q.y - 8);
+        c.lineTo(q.x + dx, q.y - 8);
         c.stroke();
         c.restore();
-        U.text(c, L.name, q.x + 50, q.y - 9, {
+        U.text(c, L.name, q.x + dx + 6, q.y - 9, {
           size: isSel ? 11 : 9.5, weight: isSel ? 700 : 500,
           color: isSel ? '#fff' : 'rgba(235,242,255,.88)', shadow: 4
         });
