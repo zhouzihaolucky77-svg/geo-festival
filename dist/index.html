@@ -297,14 +297,14 @@ main > section, main > .wrap { animation: fadeUp .55s cubic-bezier(.2,.7,.3,1) b
 /* ---------- 统计条 ---------- */
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 1px;
   margin: clamp(30px, 5vh, 52px) auto 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--line);
-  max-width: 760px;
+  max-width: 900px;
 }
 .stat {
   background: rgba(10, 17, 34, .8);
@@ -846,6 +846,7 @@ input[type="range"]::-moz-range-thumb {
   .topnav a.active { background: rgba(34,211,238,.1); color: #9beefb; }
   .nav-toggle { display: flex; }
   .stats { grid-template-columns: repeat(2, 1fr); }
+  .stats .stat:last-child { grid-column: 1 / -1; }
   .section-head { flex-direction: column; align-items: flex-start; gap: 8px; }
   .section-head .sub { text-align: left; }
   .canvas-box { aspect-ratio: auto; height: clamp(320px, 46vh, 460px); min-height: 300px; }
