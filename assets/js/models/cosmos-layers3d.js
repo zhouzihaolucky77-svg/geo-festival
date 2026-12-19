@@ -1,4 +1,4 @@
-﻿/* =========================================================
+/* =========================================================
    模型 03 · 地球圈层结构（重制版）
    3D 剖切 + 真实地表外壳 + 地核热辐射 + 地震波速度剖面
    ========================================================= */
@@ -33,7 +33,7 @@
     }
   ];
 
-  /* 地震波速度：PREM 地球模型（Dziewonski & Anderson, 1981）的离散采样值。
+  /* 地震波速度：PREM 参考地球模型（Dziewonski & Anderson, 1981）的离散采样值。
      形态与人教版必修一「地震波传播速度与地球内部圈层」示意图一致：
        · 33 km   莫霍面   P 6.9 → 8.1  S 3.9 → 4.5（地壳/地幔分界）
        · 2900 km 古登堡面 P 13.7 → 8.1 S 7.26 → 0 （外核液态，横波不能通过）
@@ -70,7 +70,7 @@
     [6371, 11.20, 0.00]
   ];
 
-  let textbookMode = false;      // false = 真实数据 PREM；true = 教材示意图
+  let textbookMode = false;      // false = PREM 参考模型；true = 教材示意图
 
   const veloAt = (d, i) => {
     const T = textbookMode ? TEXTBOOK : VELO;
@@ -113,10 +113,13 @@
 
   G.models_impl['earth-layers'] = function (root, ctxInfo) {
     const accent = ctxInfo.accent;
+    const compactLayout = window.innerWidth <= 780;
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
-      hint: '拖动旋转 · Ctrl+滚轮缩放 · 点击圈层 · 拖动深度指针',
-      dragHint: '拖动旋转 · 双击重置视角',
+      hint: compactLayout
+        ? '单指拖动旋转 · 点击圈层 · 用下方滑块调深度'
+        : '拖动旋转 · Ctrl+滚轮缩放 · 点击圈层 · 拖动深度指针',
+      dragHint: compactLayout ? '' : '拖动旋转 · 双击重置视角',
       hintRight: '3D 剖切 + 地震波'
     });
 
@@ -433,35 +436,37 @@
       }
 
       /* ---- HUD ---- */
-      U.text(c, '地球圈层 · 三维剖切', 16, 22, { size: 12.5, weight: 700, color: '#e8f0ff' });
-      U.text(c, '拖动旋转 · Ctrl+滚轮缩放 · 点击圈层', 16, 40, { size: 9.5, color: 'rgba(140,168,210,.8)' });
+      if (wide) {
+        U.text(c, '地球圈层 · 三维剖切', 16, 22, { size: 12.5, weight: 700, color: '#e8f0ff' });
+        U.text(c, '拖动旋转 · Ctrl+滚轮缩放 · 点击圈层', 16, 40, { size: 9.5, color: 'rgba(140,168,210,.8)' });
+        U.text(c, '注：地壳真实厚度仅占半径 0.5%，图中已放大以便观察', sceneW - 18, 26, {
+          size: 8.6, align: 'right', color: 'rgba(150,175,205,.72)'
+        });
+      } else {
+        U.text(c, '地球圈层 · 三维剖切', 16, 20, { size: 11.5, weight: 700, color: '#e8f0ff' });
+        U.text(c, '注：地壳厚度已放大', w - 12, 20, { size: 8.5, align: 'right', color: 'rgba(150,175,205,.78)' });
+        U.text(c, '拖动旋转 · 点击圈层', 16, 38, { size: 9.5, color: 'rgba(140,168,210,.8)' });
+      }
 
       const L = LAYERS.find((x) => x.id === selected) || LAYERS[1];
       const bw = Math.min(250, sceneW - 32);
+      const cardH = 100;
+      const cardY = h - cardH - 12;
       c.save();
-      U.roundRect(c, 14, h - 106, bw, 90, 10);
+      U.roundRect(c, 14, cardY, bw, cardH, 10);
       c.fillStyle = 'rgba(8,16,30,.9)';
       c.fill();
       c.strokeStyle = U.rgba(L.color, 0.55);
       c.lineWidth = 1;
       c.stroke();
       c.restore();
-      U.text(c, L.name + '  ' + L.en, 28, h - 84, { size: 13, weight: 800, color: '#fff' });
-      U.text(c, '注：地壳真实厚度仅占半径 0.5%，图中已放大以便观察', sceneW - 18, 26, {
-        size: 8.6, align: 'right', color: 'rgba(150,175,205,.72)'
-      });
-      U.text(c, L.depth, 28, h - 66, { size: 9.6, color: 'rgba(190,210,238,.85)', family: 'ui-monospace, monospace' });
-      U.text(c, L.state, 28, h - 50, { size: 9.6, color: U.rgba(L.color, 0.95) });
-      U.text(c, L.comp, 28, h - 34, { size: 9.4, color: 'rgba(150,175,215,.8)' });
-      U.text(c, `此刻探测深度 ${Math.round(probeDepth)} km`, 28, h - 18, {
+      U.text(c, L.name + '  ' + L.en, 28, cardY + 22, { size: 13, weight: 800, color: '#fff' });
+      U.text(c, L.depth, 28, cardY + 40, { size: 9.6, color: 'rgba(190,210,238,.85)', family: 'ui-monospace, monospace' });
+      U.text(c, L.state, 28, cardY + 56, { size: 9.6, color: U.rgba(L.color, 0.95) });
+      U.text(c, L.comp, 28, cardY + 72, { size: 9.4, color: 'rgba(150,175,215,.8)' });
+      U.text(c, `此刻探测深度 ${Math.round(probeDepth)} km`, 28, cardY + 90, {
         size: 9, color: U.rgba(accent, 0.9)
       });
-
-      if (!wide) {
-        U.text(c, '拖动旋转 · Ctrl+滚轮缩放', w - 16, h - 14, {
-          size: 9, align: 'right', color: 'rgba(140,168,210,.55)'
-        });
-      }
     };
 
     /* ---- 速度剖面图 ---- */
@@ -519,7 +524,7 @@
       U.text(c, '速度 km/s', plotX + plotW / 2, plotY + plotH + 20, {
         size: 7.4, align: 'center', color: 'rgba(140,168,210,.6)'
       });
-      U.text(c, textbookMode ? '教材示意图（简化折线）' : '数据：PREM（真实观测模型）', plotX + plotW, plotY + plotH + 20, {
+      U.text(c, textbookMode ? '教材示意图（简化折线）' : '数据：PREM 参考模型', plotX + plotW, plotY + plotH + 20, {
         size: 7, align: 'right', color: 'rgba(140,168,210,.5)'
       });
 
@@ -585,7 +590,9 @@
       U.text(c, `${Math.round(probeDepth)} km`, x0 + cw - 12, ly, {
         size: 9.5, align: 'right', color: '#fff', weight: 700, family: 'ui-monospace, monospace'
       });
-      U.text(c, `P ${vpAt(probeDepth).toFixed(1)} · S ${vsAt(probeDepth).toFixed(1)}`, x0 + cw - 12, ly + 12, {
+      const sNow = vsAt(probeDepth);
+      const sRead = textbookMode && probeDepth >= 5150 ? 'S 未绘' : `S ${sNow.toFixed(1)}`;
+      U.text(c, `P ${vpAt(probeDepth).toFixed(1)} · ${sRead}`, x0 + cw - 12, ly + 12, {
         size: 8, align: 'right', color: 'rgba(180,200,230,.85)', family: 'ui-monospace, monospace'
       });
     };
@@ -664,6 +671,11 @@
       label: '教材示意曲线', value: false, accent,
       onChange: (v) => { textbookMode = v; rebuildCurve(); }
     });
+    if (compactLayout) {
+      // 窄屏不绘制右侧速度剖面，对应开关不保留成无效果的控件。
+      tgChart.el.style.display = 'none';
+      tgTextbook.el.style.display = 'none';
+    }
     ctrls.append(layerSeg.el, sDepth.el, sCut.el, tgWave.el, tgSpin.el, tgChart.el, tgTextbook.el);
     shell.append(ctrls);
 
@@ -678,7 +690,13 @@
       const d = probeDepth;
       ro.set('temp', '≈ ' + Math.round(tempAt(d)) + ' ℃');
       ro.set('p', vpAt(d).toFixed(2), 'km/s');
-      ro.set('s', vsAt(d) < 0.05 ? '0（无法通过）' : vsAt(d).toFixed(2) + ' km/s');
+      const sv = vsAt(d);
+      if (sv < 0.05) {
+        // 教材简化图不画内核里的 S 波重现；不能把“未画”误写成“无法通过”。
+        ro.set('s', textbookMode && d >= 5150 ? '教材图未绘' : '0（无法通过）');
+      } else {
+        ro.set('s', sv.toFixed(2) + ' km/s');
+      }
       const L = LAYERS.find((x) => d >= x.d0 && d < x.d1) || LAYERS[3];
       ro.set('state', L.name + ' · ' + (L.id === 'outer' ? '液态' : '固态'));
     };
@@ -687,20 +705,18 @@
 
     shell.append(U.legend(LAYERS.map((L) => ({ label: L.name, color: L.color }))));
     shell.append(U.el('div', 'model-note',
-      '人类无法直接进入地球内部，地核是"听"出来的。右侧剖面用的是 PREM 地球模型的速度值，' +
+      '人类无法直接进入地球内部，地核是"听"出来的。' +
+      (compactLayout ? '本模型采用 PREM 参考地球模型（基于地震观测反演）的速度值。' : '右侧剖面用的是 PREM 参考地球模型（基于地震观测反演）的速度值，') +
       '三处台阶就是划分圈层的全部依据：33 km 处 P 波 6.9→8.1、S 波 3.9→4.5（莫霍面，地壳与地幔）；' +
       '2900 km 处 P 波 13.7→8.1、S 波直接归零（古登堡面，外核是液态，横波过不去，这就是地震波阴影区的由来）；' +
       '5150 km 处 P 波又跳回 11.0、S 波重新出现（莱曼面，内核是固态）。'));
     shell.append(U.el('div', 'model-note',
-      '拖动右侧剖面图或在滑块上调节深度，观察温度、P 波、S 波如何随深度变化。'));
+      compactLayout
+        ? '用上方“探测深度”滑块调节深度，观察温度、P 波、S 波如何随深度变化（手机窄屏不显示速度剖面图）。'
+        : '拖动右侧剖面图或在滑块上调节深度，观察温度、P 波、S 波如何随深度变化。'));
 
     if (hintEl) hintEl.textContent = '3D 剖切 · 地震波';
     return { destroy() { clearInterval(iv); stage.destroy(); } };
   };
 })(window.GEO);
-
-
-
-
-
 
