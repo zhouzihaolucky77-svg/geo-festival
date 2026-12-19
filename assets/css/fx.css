@@ -407,7 +407,14 @@ main {
   align-items: start;
 }
 @media (max-width: 900px){
-  .sun-tool{ grid-template-columns: 1fr; }
+  /* minmax(0,1fr)：不让画布的固有宽度把整列撑出屏幕 */
+  .sun-tool{ grid-template-columns: minmax(0, 1fr); }
+  .sun-stage, .sun-panel{ min-width: 0; }
+}
+@media (max-width: 620px){
+  .sun-canvas-wrap{ min-height: 0; aspect-ratio: 4 / 3; }
+  .sun-quick button{ min-height: 36px; padding-top: 6px; padding-bottom: 8px; }
+  .sun-egs-grid button{ min-height: 44px; }
 }
 
 .sun-stage{
