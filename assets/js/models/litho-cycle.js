@@ -61,6 +61,35 @@
     let trace = [];
     let nodeHits = [];
     let edgeHits = [];
+    let compact = box.clientWidth < 620;
+
+    /* 窄屏（手机/小窗）：说明卡移到画布外的 DOM 区，不遮挡地画节点、箭头和文字 */
+    const detail = U.el('div', 'rock-detail');
+    detail.style.cssText = [
+      'display:none', 'padding:14px 16px 16px',
+      'background:rgba(8,14,28,.96)',
+      'border-top:1px solid rgba(148,180,255,.12)',
+      'border-left:3px solid #f2703f',
+      'color:#dbe9ff', 'font-size:13px', 'line-height:1.65',
+      'overflow-wrap:anywhere', 'word-break:break-word'
+    ].join(';');
+    box.insertAdjacentElement('afterend', detail);
+    const syncDetail = () => {
+      const show = compact;
+      detail.style.display = show ? 'block' : 'none';
+      if (!show) return;
+      const n = NODES.find((x) => x.id === selected);
+      if (!n) return;
+      detail.style.borderLeftColor = n.color;
+      detail.innerHTML =
+        '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:4px">' +
+          '<b style="font-size:15px;color:#fff">' + n.name + '</b>' +
+          '<span style="font-size:12px;color:' + n.color + ';font-weight:600">' + n.key + '</span>' +
+          '<span style="font-size:11px;color:rgba(160,182,215,.82)">' + n.en + '</span>' +
+        '</div>' +
+        '<div style="font-size:12.5px;color:#cfe0f5;margin-bottom:3px">代表：' + n.examples.join(' · ') + '</div>' +
+        '<div style="font-size:12.5px;color:rgba(175,198,230,.92)">' + n.desc + '</div>';
+    };
 
     /* ---------- 几何 ---------- */
     const layout = (w, h) => {
@@ -329,8 +358,9 @@
         });
       });
 
-      /* ---- 说明卡（右下，不挡图） ---- */
-      if (selNode) {
+      /* ---- 说明卡（仅桌面画在右下；窄屏由画布外 DOM 承担，避免压住节点与箭头） ---- */
+      const narrow = w < 620;
+      if (selNode && !narrow) {
         const cw = Math.min(268, w * 0.42);
         const x0 = w - cw - 16;
         const y0 = h - 116;
@@ -363,6 +393,10 @@
     /* ---------- 交互 ---------- */
     const stage = U.stage(box, draw, {
       pointer: true,
+      onResize: (w) => {
+        compact = w < 620;
+        syncDetail();
+      },
       onPointer: (type, x, y) => {
         const nh = nodeHits.find((q) => Math.hypot(x - q.cx, y - q.cy) < q.r);
         if (type === 'move') {
@@ -382,6 +416,7 @@
           if (nh) {
             selected = nh.id;
             nodeSeg.select(NODES.findIndex((q) => q.id === nh.id));
+            syncDetail();
             return;
           }
           let eh = -1;
@@ -394,6 +429,7 @@
           if (eh >= 0) {
             selected = EDGES[eh].from;
             nodeSeg.select(NODES.findIndex((q) => q.id === EDGES[eh].from));
+            syncDetail();
             const TIP = {
               '冷却凝固': '岩浆降温结晶，变成岩浆岩',
               '外力作用': '风化 → 侵蚀 → 搬运 → 沉积 → 固结成岩',
@@ -405,6 +441,7 @@
         }
       }
     });
+    syncDetail();
 
     /* ---------- 控制区 ---------- */
     const ctrls = U.el('div', 'controls');
@@ -412,16 +449,16 @@
       label: '岩石类型', accent,
       options: NODES.map((n) => ({ label: n.name })),
       value: 1,
-      onChange: (i) => { selected = NODES[i].id; }
+      onChange: (i) => { selected = NODES[i].id; syncDetail(); }
     });
     const row = U.el('div', 'ctrl');
     row.append(U.el('div', 'ctrl-label', '<span>循环路径</span>'));
     const brow = U.el('div', 'btn-row');
-    const autoBtn = U.el('button', 'filter-btn', '▶ 演示完整循环');
+    const autoBtn = U.el('button', 'filter-btn', '✦ 高亮全部路径');
     autoBtn.type = 'button';
     autoBtn.addEventListener('click', () => {
       trace = [0, 1, 2, 3];
-      if (window.GEO.toast) window.GEO.toast('岩浆 → 岩浆岩 → 沉积岩 → 变质岩 → 岩浆');
+      if (window.GEO.toast) window.GEO.toast('已高亮全部路径：岩浆 → 岩浆岩 → 沉积岩 → 变质岩 → 岩浆');
     });
     const clearBtn = U.el('button', 'filter-btn', '✕ 清除高亮');
     clearBtn.type = 'button';
