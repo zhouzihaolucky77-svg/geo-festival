@@ -1,4 +1,4 @@
-﻿/* =========================================================
+/* =========================================================
    模型 02 · 地球公转与四季
    轨道视图 + 地球侧视图 + 正午影子，多视图联动
    ========================================================= */
@@ -14,11 +14,10 @@
     { doy: 355, name: '冬至', note: '直射南回归线' }
   ];
 
-  // 地球公转示意（俯视北极上空，逆时针）
-  // t 为年内角度：0 = 春分，π/2 = 夏至
-  // 屏幕坐标：x 向右，y 向下。北半球夏至时地球在轨道「下方」，地轴指向太阳
-  const ORBIT_A = 1;      // 椭圆长半轴（相对）
-  const ECC = 0.0167;     // 真实偏心率很小，示意用 0.10 才看得出
+  // 地轴在屏幕上的固定指向（N 极），与侧视图的倾角表现保持一致。
+  // 北半球夏至时地球位于太阳的相反方向，N 极正对太阳；冬至时背向太阳。
+  const AXIS_SCREEN = { x: Math.cos(-0.95), y: Math.sin(-0.95) };
+  const SUMMER_POS = { x: -AXIS_SCREEN.x, y: -AXIS_SCREEN.y };
 
   G.models_impl = G.models_impl || {};
 
@@ -76,19 +75,28 @@
     let hoverKey = -1;
     let hitZones = [];      // 命中区域
     let lastT = 0;
+    let lastShownDoy = -1;
+    let syncDate = null;
 
     const decl = () => U.declination(doy);
 
     /* ---------------- 几何：轨道位置 ---------------- */
-    // 返回地球在轨道上的单位方向（屏幕坐标）
+    // 返回地球在轨道上的位置（屏幕坐标）。d=172（夏至）为零角，随后逆时针移向秋分。
     const orbitPoint = (d) => {
-      // 以 3 月 21 日为角度零点，逆时针公转
-      const th = ((d - 80) / 365.24) * U.TAU;
+      const th = ((d - 172) / 365.24) * U.TAU;
       // 偏心率让轨道略呈椭圆（近日点在 1 月初）
       const r = 1 - 0.10 * Math.cos(((d - 3) / 365.24) * U.TAU);
-      // 逆时针：屏幕 y 向下，所以用 -sin
-      return { x: r * Math.cos(th), y: -r * Math.sin(th) };
+      // 从夏至位置起随日期逆时针转动（屏幕 y 向下，取视觉逆时针旋转矩阵）
+      const c = Math.cos(th), s = Math.sin(th);
+      return {
+        x: r * (SUMMER_POS.x * c + SUMMER_POS.y * s),
+        y: r * (-SUMMER_POS.x * s + SUMMER_POS.y * c)
+      };
     };
+    const ORBIT_START_ANGLE = (() => {
+      const p = orbitPoint(80);
+      return Math.atan2(p.y, p.x);
+    })();
 
     // 关键节点的屏幕角度
     const keyAngle = (d) => {
@@ -103,6 +111,10 @@
       if (playing) {
         doy += dt * playSpeed * 18;
         if (doy > 365.24) doy -= 365.24;
+        if (syncDate) {
+          const rounded = Math.round(doy);
+          if (rounded !== lastShownDoy) syncDate();
+        }
       }
 
       c.clearRect(0, 0, w, h);
@@ -121,8 +133,9 @@
       /* ============ 左：轨道视图 ============ */
       const lw = splitX;
       const cx = lw * 0.5;
-      const cy = narrow ? h * 0.34 : h * 0.50;
-      const R = Math.min(lw * 0.36, narrow ? h * 0.24 : h * 0.33);
+      const cy = narrow ? h * 0.285 : h * 0.50;
+      const R = Math.min(lw * (narrow ? 0.30 : 0.36), narrow ? h * 0.205 : h * 0.33);
+      const eR = Math.max(9, R * 0.105);
 
       // 太阳
       const sunR = Math.max(7, R * 0.085);
@@ -178,7 +191,7 @@
       const a2 = { x: cx + dirP2.x * R, y: cy + dirP2.y * R };
       U.arrow(c, a1.x, a1.y, a2.x, a2.y, 'rgba(140,190,255,.7)', 1.6, 8);
 
-      // 四个节气标记
+      // 四个节气标记：名称/说明沿轨道径向外置，当前地球不会盖住节气名
       KEYS.forEach((k, i) => {
         const { p } = keyAngle(k.doy);
         const x = cx + p.x * R, y = cy + p.y * R;
@@ -189,8 +202,21 @@
         c.lineWidth = 1.2;
         c.beginPath(); c.arc(x, y, hot ? 9 : 6.5, 0, U.TAU); c.fill(); c.stroke();
         c.restore();
-        U.text(c, k.name, x, y - 15, { size: 10.5, align: 'center', color: hot ? '#dff3ff' : 'rgba(180,205,240,.8)', weight: hot ? 700 : 500 });
-        U.text(c, k.note, x, y + 18, { size: 9.2, align: 'center', color: 'rgba(140,168,210,.65)' });
+        const pl = Math.hypot(p.x, p.y) || 1;
+        const ux = p.x / pl, uy = p.y / pl;
+        const gap = eR + (narrow ? 17 : 22);
+        let tx = x + ux * gap, ty = y + uy * gap;
+        if (k.name === '冬至') {
+          // 冬至 N 极正好指向轨道外侧，标注改放在右侧，避开地轴与 N 字。
+          tx = x + eR + (narrow ? 27 : 24);
+          ty = y - 2;
+        } else if (k.name === '春分' && narrow) {
+          // 窄屏给左上角地球与标注多留一点间隙。
+          tx -= 5;
+          ty -= 3;
+        }
+        U.text(c, k.name, tx, ty - 4, { size: 10.5, align: 'center', color: hot ? '#dff3ff' : 'rgba(190,214,246,.9)', weight: hot ? 700 : 600 });
+        U.text(c, k.note, tx, ty + 9, { size: 9.2, align: 'center', color: 'rgba(156,184,222,.82)' });
         hitZones.push({ x, y, r: 16, kind: 'key', i });
       });
 
@@ -202,7 +228,6 @@
       U.line(c, cx, cy, ex, ey, 'rgba(255,200,90,.28)', 1, [3, 4]);
 
       // 地球（俯视）
-      const eR = Math.max(9, R * 0.105);
       // 朝太阳的一侧亮
       const toSun = Math.atan2(cy - ey, cx - ex);
       const eg = c.createRadialGradient(
@@ -215,12 +240,10 @@
       c.fillStyle = eg;
       c.beginPath(); c.arc(ex, ey, eR, 0, U.TAU); c.fill();
 
-      // 地轴（俯视：轴几乎在屏幕平面内，向右上方倾斜）
       // 地轴指向北极星，空间方向固定：屏幕上表现为固定方向的短线
       const axisLen = eR * 1.85;
-      // 在春分到秋分的半年，地轴朝太阳；冬至时背离太阳。
-      // 示意图：轴在屏幕上固定朝右上方（模拟真实地轴指向不变）
-      const axDir = { x: Math.cos(-0.95), y: Math.sin(-0.95) };
+      // 与 orbitPoint 共用 AXIS_SCREEN：夏至 N 极朝太阳、冬至背离太阳。
+      const axDir = AXIS_SCREEN;
       c.strokeStyle = 'rgba(255,255,255,.72)';
       c.lineWidth = 1.6;
       c.beginPath();
@@ -232,12 +255,13 @@
         size: 9.5, align: 'center', color: 'rgba(255,255,255,.85)', weight: 700
       });
 
-      // 公转角标记
-      const th = ((doy - 80) / 365.24) * U.TAU;
+      // 公转进度弧：从春分位置出发，沿与地球公转相同的逆时针方向推进
+      const startAng = ORBIT_START_ANGLE;
+      const sweep = ((doy - 80) / 365.24) * U.TAU;
       c.strokeStyle = 'rgba(120,200,255,.55)';
       c.lineWidth = 2;
       c.beginPath();
-      c.arc(cx, cy, R * 0.62, -0.0001, -th, true);
+      c.arc(cx, cy, R * 0.62, startAng, startAng - sweep, true);
       c.stroke();
 
       U.text(c, '轨道视图（俯视北极）', 14, 20, { size: 10.5, color: 'rgba(140,170,210,.7)', weight: 600 });
@@ -246,14 +270,14 @@
       const rxRight = splitX + (w - splitX) * 0.5;
 
       if (narrow) {
-        // 窄屏：地球侧视在左下，影子在右下
-        const bottomTop = h * 0.60;
+        // 窄屏：上方为公转轨道，下方左为地球侧视、右为正午影子
+        const bottomTop = h * 0.62;
         const halfW = w * 0.5;
-        const eR = Math.min(halfW * 0.20, h * 0.135);
+        const earthR = Math.min(halfW * 0.16, h * 0.11);
         U.text(c, '地球侧视图', 12, bottomTop - 4, { size: 9.5, color: 'rgba(140,170,210,.7)', weight: 600 });
-        drawEarthSide(c, halfW * 0.5, bottomTop + h * 0.20, eR, doy, lat, true);
+        drawEarthSide(c, halfW * 0.5, bottomTop + h * 0.135, earthR, doy, lat, true);
 
-        U.text(c, '正午影子', halfW + 12, bottomTop - 4, { size: 9.5, color: 'rgba(140,170,210,.7)', weight: 600 });
+        U.text(c, '正午影子', halfW + 12, bottomTop - 4, { size: 9.5, color: 'rgba(250,205,130,.8)', weight: 600 });
         drawShadow(c, halfW, halfW, bottomTop, h - bottomTop, lat, doy);
       } else {
         const reR = Math.min((w - splitX) * 0.19, h * 0.17);
@@ -269,17 +293,18 @@
       /* ============ 左上角日期 ============ */
       const dateStr = U.doyToDate(doy);
       const kk = KEYS.find((k) => Math.abs(k.doy - doy) < 2);
-      const bw = 164, bh = 30;
+      const bw = narrow ? 160 : 164, bh = narrow ? 28 : 30;
+      const by = h - bh - (narrow ? 8 : 10);
       c.save();
-      U.roundRect(c, 12, h - bh - 10, bw, bh, 9);
+      U.roundRect(c, 12, by, bw, bh, 9);
       c.fillStyle = 'rgba(12,20,38,.88)';
       c.fill();
       c.strokeStyle = 'rgba(56,189,248,.35)';
       c.lineWidth = 1;
       c.stroke();
       c.restore();
-      U.text(c, dateStr + (kk ? ' · ' + kk.name : ''), 12 + bw / 2, h - bh / 2 - 10, {
-        size: 12, weight: 700, align: 'center', color: '#e6f4ff'
+      U.text(c, dateStr + (kk ? ' · ' + kk.name : ''), 12 + bw / 2, by + bh / 2, {
+        size: narrow ? 11.5 : 12, weight: 700, align: 'center', color: '#e6f4ff'
       });
     };
 
@@ -463,7 +488,7 @@
       U.line(c, x0, groundY, x0 + aw, groundY, 'rgba(140,180,150,.26)', 1);
 
       if (alt < 0.6) {
-        U.text(c, '极夜：正午太阳也在地平线下', px, groundY - 30, {
+        U.text(c, '极夜：正午太阳也在地平线下', x0 + aw * 0.5, groundY - 30, {
           size: 10.5, align: 'center', color: 'rgba(150,180,230,.9)'
         });
         return;
@@ -512,11 +537,13 @@
       c.stroke();
       c.restore();
 
-      // 太阳：水平距离固定，高度由高度角决定
-      const dx = Math.min(aw * 0.33, 180);
-      const sunX = px + side * dx;
-      const rawY = groundY - dx * Math.tan(altRad);
       const sunR = Math.max(5, Math.min(10, ah * 0.10));
+      // 太阳：先按固定水平距离定位，再夹回本区域；用实际距离重算高度，光芒不会被裁。
+      const dx0 = Math.min(aw * 0.33, 180);
+      const sunPad = sunR + 10;
+      const sunX = U.clamp(px + side * dx0, x0 + sunPad, x0 + aw - sunPad);
+      const dx = Math.abs(sunX - px);
+      const rawY = groundY - dx * Math.tan(altRad);
       const sunY = Math.max(y0 + sunR + 4, Math.min(groundY - sunR - 2, rawY));
 
       // 高度角弧
@@ -556,12 +583,12 @@
 
       // 影长比
       U.text(c, `影长 ≈ ${(shadowLen / bodyH).toFixed(2)} 倍身高`,
-        px + side * shadowPx * 0.5, groundY + 13,
+        U.clamp(px + side * shadowPx * 0.5, x0 + 56, x0 + aw - 56), groundY + 13,
         { size: 9.8, align: 'center', color: 'rgba(180,205,238,.8)' });
 
       // 方位
       U.text(c, sunNorth ? '正午太阳在正北 → 影子朝南' : '正午太阳在正南 → 影子朝北',
-        px, groundY + 26, { size: 9, align: 'center', color: 'rgba(150,175,215,.65)' });
+        U.clamp(px, x0 + 70, x0 + aw - 70), groundY + 26, { size: 9, align: 'center', color: 'rgba(160,185,224,.78)' });
     };
 
     /* ---- 交互 ---- */
@@ -576,6 +603,7 @@
             doy = KEYS[hit.i].doy;
             playing = false;
             playBtn?.classList.remove('on');
+            update();
             return;
           }
           dragging = true;
@@ -583,18 +611,20 @@
           // 在轨道视图区域内拖动 → 沿轨道转到对应日期
           const W = stage.width, H = stage.height;
           const narrowNow = W < 780;
-          const areaW = narrowNow ? W : W * 0.52;
-          if (x < areaW) {
-            const cx0 = areaW * 0.5;
-            const cy0 = narrowNow ? H * 0.34 : H * 0.50;
+          const inOrbit = narrowNow ? y < H * 0.60 : x < W * 0.52;
+          if (inOrbit) {
+            const cx0 = W * 0.5;
+            const cy0 = narrowNow ? H * 0.285 : H * 0.50;
             const ang = Math.atan2(y - cy0, x - cx0);
-            let th = -ang;
-            let d = 80 + (th / U.TAU) * 365.24;
+            let sw = (ORBIT_START_ANGLE - ang) % U.TAU;
+            if (sw < 0) sw += U.TAU;
+            let d = 80 + (sw / U.TAU) * 365.24;
             while (d < 0) d += 365.24;
             while (d > 365.24) d -= 365.24;
             doy = d;
             playing = false;
             playBtn?.classList.remove('on');
+            update();
           }
         } else if (type === 'up') {
           dragging = false;
@@ -639,6 +669,7 @@
       playing = !playing;
       playBtn.textContent = playing ? '⏸ 暂停' : '▶ 播放';
       playBtn.classList.toggle('active', playing);
+      if (!playing) update();
     });
     const resetBtn = U.el('button', 'filter-btn', '↺ 重置');
     resetBtn.type = 'button';
@@ -674,9 +705,16 @@
       else if (dl >= 23.99) ro.set('day', '极昼');
       else ro.set('day', dl.toFixed(2) + ' 小时');
       sDoy.set(Math.round(doy));
+      lastShownDoy = Math.round(doy);
       keySeg.select(KEYS.findIndex((k) => k.doy === doy));
     };
     update();
+    syncDate = () => {
+      const rounded = Math.round(doy);
+      if (rounded === lastShownDoy) return;
+      lastShownDoy = rounded;
+      update();
+    };
     const iv = setInterval(() => {
       if (playing) update();
     }, 240);
@@ -694,9 +732,3 @@
     };
   };
 })(window.GEO);
-
-
-
-
-
-
