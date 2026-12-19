@@ -263,7 +263,8 @@
         }
 
         // 标签：沿法线抬离线条 + 半透明底片；统一用屏幕坐标，跟随循环平移
-        if (showLabels) {
+        // 窄屏只标选中的那一条，其余靠点击查看，避免名字叠字
+        if (showLabels && (w >= 620 || isSel)) {
           const k = Math.floor(pts.length / 2);
           const mid = pts[k];
           const midSX = mid.x + wx;                 // 该副本在屏幕上的位置
@@ -317,6 +318,7 @@
 
       /* ---- 图例 ---- */
       const lx = 14, ly = h - 52;
+      if (!(w < 620 && selected >= 0)) {
       c.save();
       U.roundRect(c, lx, ly, 150, 42, 9);
       c.fillStyle = 'rgba(10,18,34,.82)';
@@ -328,6 +330,7 @@
       U.text(c, '暖流（增温增湿）', lx + 36, ly + 14, { size: 9.5, color: 'rgba(255,180,150,.95)' });
       U.line(c, lx + 12, ly + 30, lx + 30, ly + 30, COLD, 2.6);
       U.text(c, '寒流（降温减湿）', lx + 36, ly + 30, { size: 9.5, color: 'rgba(150,215,255,.95)' });
+      }
 
       // 选中信息
       if (selected >= 0) {
@@ -352,7 +355,7 @@
 
       // 顶部标题
       U.text(c, '世界主要洋流（简化）', 16, 20, { size: 11.5, weight: 700, color: '#dbe9ff' });
-      U.text(c, '洋流规律：中低纬大洋环流「北顺南逆」；北半球中高纬呈逆时针；南半球中高纬为西风漂流', 16, 37, {
+      U.text(c, w < 620 ? '中低纬「北顺南逆」· 北中高纬逆时针' : '洋流规律：中低纬大洋环流「北顺南逆」；北半球中高纬呈逆时针；南半球中高纬为西风漂流', 16, 37, {
         size: 9.4, color: 'rgba(150,172,210,.7)'
       });
 
@@ -402,7 +405,7 @@
           const hit = hitTest(x, y);
           if (hit >= 0) {
             selected = hit;
-            if (window.GEO.toast) window.GEO.toast(CURRENTS[hit].name + (CURRENTS[hit].type === 'warm' ? '（暖流）' : '（寒流）'));
+            if (window.GEO.toast && stage.width >= 620) window.GEO.toast(CURRENTS[hit].name + (CURRENTS[hit].type === 'warm' ? '（暖流）' : '（寒流）'));
           } else {
             dragging = true;
           }
