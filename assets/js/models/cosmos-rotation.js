@@ -37,7 +37,11 @@
 
     /* ---------- 天文量 ---------- */
     const decl = () => 23.44 * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 365);
-    const sunLon = () => -15 * (hourBJT - 8 - 12);   // 直射点经度
+    const sunLon = () => {
+      const h = ((hourBJT % 24) + 24) % 24;          // 24:00 按次日 00:00 处理
+      const lon = 300 - 15 * h;                      // 北京时间 12:00 → 120°E
+      return ((lon + 180) % 360 + 360) % 360 - 180;  // 归一化到 [-180, 180]
+    };
     const sunVec = () => E.latLonToPoint(decl(), sunLon(), R);
 
     /* ---------- 夜半球面片（按太阳位置缓存） ---------- */
@@ -85,6 +89,63 @@
       return out;
     };
 
+    /* ---------- 标注避让 ---------- */
+    const labelFont = (size, weight) => `${weight} ${size}px "PingFang SC","Microsoft YaHei",system-ui,sans-serif`;
+    const overlapArea = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
+      Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    const ringOffsets = (r) => [0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
+      const a = deg * D2R;
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    });
+    const paintLabels = (c, w, h, queue, reserved) => {
+      const boxes = reserved.map((r) => ({ ...r }));
+      for (const it of queue) {
+        const size = it.size || 10;
+        const weight = it.weight || 600;
+        c.save();
+        c.font = labelFont(size, weight);
+        const bw = Math.ceil(c.measureText(it.text).width) + 12;
+        c.restore();
+        const bh = size + 8;
+        const candidates = [
+          ...(it.offsets || []),
+          ...ringOffsets(30), ...ringOffsets(46), ...ringOffsets(64),
+          ...ringOffsets(84), ...ringOffsets(108)
+        ];
+        let best = null;
+        let bestScore = Infinity;
+        for (const [ox, oy] of candidates) {
+          const cx = U.clamp(it.ax + ox, bw / 2 + 6, w - bw / 2 - 6);
+          const cy = U.clamp(it.ay + oy, bh / 2 + 6, h - bh / 2 - 6);
+          const box = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+          let overlap = 0;
+          for (const b of boxes) overlap += overlapArea(box, b);
+          const score = overlap * 1000 + Math.hypot(cx - it.ax, cy - it.ay);
+          if (score < bestScore - 1e-6) {
+            bestScore = score;
+            best = { cx, cy, box };
+          }
+        }
+        boxes.push(best.box);
+        const edgeX = U.clamp(it.ax, best.box.x, best.box.x + bw);
+        const edgeY = U.clamp(it.ay, best.box.y, best.box.y + bh);
+        if (Math.hypot(edgeX - it.ax, edgeY - it.ay) > 7) {
+          U.line(c, it.ax, it.ay, edgeX, edgeY, 'rgba(205,226,250,.55)', 1);
+        }
+        c.save();
+        U.roundRect(c, best.box.x, best.box.y, bw, bh, bh / 2);
+        c.fillStyle = 'rgba(4,10,22,.84)';
+        c.fill();
+        c.strokeStyle = 'rgba(148,180,255,.25)';
+        c.lineWidth = 1;
+        c.stroke();
+        c.restore();
+        U.text(c, it.text, best.cx, best.cy + 0.5, {
+          size, weight, color: it.color, align: 'center', baseline: 'middle'
+        });
+      }
+    };
+
     /* ---------- 绘制 ---------- */
     const draw = (c, w, h, t) => {
       const wide = w > 720;
@@ -102,6 +163,8 @@
       const cm = T.camera(cam);
       const sun = sunVec();
       const declV = decl();
+      const labelQueue = [];
+      const reserved = [];
 
       c.clearRect(0, 0, w, h);
       const bg = c.createRadialGradient(w * (wide ? 0.42 : 0.5), h * 0.5, 0, w * 0.5, h * 0.5, Math.max(w, h));
@@ -142,6 +205,7 @@
           c.stroke();
         }
         c.restore();
+        reserved.push({ x: sp.x - sunR * 1.05, y: sp.y - sunR * 1.05, w: sunR * 2.1, h: sunR * 2.1 });
       }
 
       /* 大气辉光 + 地球 */
@@ -280,9 +344,14 @@
           c.strokeStyle = 'rgba(255,255,255,.85)';
           c.lineWidth = 1.2;
           c.stroke();
+          reserved.push({ x: pv.x - 8, y: pv.y - 8, w: 16, h: 16 });
           if (showLabel) {
-            U.text(c, 'P 点', pv.x, pv.y - 12, {
-              size: 10, align: 'center', weight: 700, color: '#ff9df0'
+            const vx = pv.x - gc.x, vy = pv.y - gc.y;
+            const vl = Math.hypot(vx, vy) || 1;
+            const ux = vx / vl, uy = vy / vl;
+            labelQueue.push({
+              text: 'P 点', ax: pv.x, ay: pv.y, size: 10, weight: 700, color: '#ff9df0',
+              offsets: [[ux * 32 - 10, uy * 32 - 8], [ux * 42, uy * 42], [-ux * 32, -uy * 32]]
             });
           }
         }
@@ -328,9 +397,14 @@
           c.closePath();
           c.fill();
           c.restore();
+          reserved.push({ x: e0.x - 12, y: e0.y - 12, w: 24, h: 24 });
           if (showLabel) {
-            U.text(c, '自转方向：自西向东', e0.x - 46, e0.y + 18, {
-              size: 9.5, align: 'center', weight: 600, color: 'rgba(140,245,225,.92)'
+            const vx = e0.x - gc.x, vy = e0.y - gc.y;
+            const vl = Math.hypot(vx, vy) || 1;
+            const ux = vx / vl, uy = vy / vl;
+            labelQueue.push({
+              text: '自转方向：自西向东', ax: e0.x, ay: e0.y, size: 9.5, weight: 600, color: '#8cf5df',
+              offsets: [[ux * 48, uy * 48], [ux * 62, uy * 62 - 14], [ux * 62, uy * 62 + 14], [0, 52], [0, -52]]
             });
           }
         }
@@ -344,21 +418,37 @@
           c.arc(q.x, q.y, 5, 0, Math.PI * 2);
           c.fillStyle = 'rgba(255,225,120,.95)';
           c.fill();
+          reserved.push({ x: q.x - 8, y: q.y - 8, w: 16, h: 16 });
           if (showLabel) {
-            U.text(c, '直射点', q.x + 16, q.y - 6, { size: 9.5, align: 'center', color: 'rgba(255,230,150,.95)' });
+            let vx = q.x - gc.x, vy = q.y - gc.y;
+            if (Math.hypot(vx, vy) < 8) { vx = 1; vy = -0.5; }
+            const vl = Math.hypot(vx, vy) || 1;
+            const ux = vx / vl, uy = vy / vl;
+            labelQueue.push({
+              text: '直射点', ax: q.x, ay: q.y, size: 9.5, weight: 700, color: '#ffe68c',
+              offsets: [[ux * 34, uy * 34], [ux * 48, uy * 48], [28, -24], [28, 24], [-28, -24]]
+            });
           }
         }
       }
 
       /* 纬度标签 */
       if (showLabel && showLines) {
-        const labs = [[0, '赤道'], [23.44, '北回归线'], [-23.44, '南回归线']];
-        for (const [la, name] of labs) {
-          const q = T.project(cm, E.latLonToPoint(la, cam.yaw ? -60 : -60, R * 1.01), w, h);
+        const labs = [[0, '赤道', '#ffe8a0'], [23.44, '北回归线', '#ffd2a0'], [-23.44, '南回归线', '#ffd2a0']];
+        for (const [la, name, color] of labs) {
+          const q = T.project(cm, E.latLonToPoint(la, -60, R * 1.01), w, h);
           if (!q.on) continue;
-          U.text(c, name, q.x + 8, q.y - 4, { size: 9, color: 'rgba(255,235,190,.8)' });
+          const vx = q.x - gc.x, vy = q.y - gc.y;
+          const vl = Math.hypot(vx, vy) || 1;
+          const ux = vx / vl, uy = vy / vl;
+          labelQueue.push({
+            text: name, ax: q.x, ay: q.y, size: 9.3, weight: 600, color,
+            offsets: [[ux * 34, uy * 34], [ux * 48, uy * 48], [ux * 34 - 18, uy * 34 - 16],
+              [ux * 34 + 18, uy * 34 + 16], [-34, 0], [34, 0]]
+          });
         }
       }
+      paintLabels(c, w, h, labelQueue, reserved);
     };
 
     /* ---------- 交互 ---------- */
@@ -366,10 +456,11 @@
       pointer: true,
       onPointer: (type, x, y, e, dx, dy) => {
         if (type === 'down') { dragging = true; lastX = x; lastY = y; }
-        else if (type === 'move' && dragging) {
-          cam.yaw -= (x - lastX) * 0.008;
-          cam.pitch = U.clamp(cam.pitch + (y - lastY) * 0.006, -1.3, 1.3);
+        else if (type === 'drag' && dragging) {
+          cam.yaw -= dx * 0.008;
+          cam.pitch = U.clamp(cam.pitch + dy * 0.006, -1.3, 1.3);
           view = 'side';
+          viewSeg.select(0);
           lastX = x; lastY = y;
         } else if (type === 'up') { dragging = false; }
       }
