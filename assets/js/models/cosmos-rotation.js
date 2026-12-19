@@ -24,6 +24,11 @@
     const R = 1;
     let hourBJT = 12.0;      // 北京时间
     let dayOfYear = 172;     // 6 月 21 日
+    const SEASONS = [
+      { label: '夏至', doy: 172 },
+      { label: '冬至', doy: 355 },
+      { label: '春分', doy: 80 }
+    ];
     let playing = true;
     let speed = 1;
     let view = 'side';
@@ -32,44 +37,16 @@
     let showLabel = true;
     let dragging = false;
     let lastX = 0, lastY = 0;
-    let nightCache = { key: '', faces: [] };
     let lastT = 0;
 
     /* ---------- 天文量 ---------- */
-    const decl = () => 23.44 * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 365);
+    const decl = () => U.declination(dayOfYear);       // 与四季模型共用同一赤纬公式
     const sunLon = () => {
       const h = ((hourBJT % 24) + 24) % 24;          // 24:00 按次日 00:00 处理
       const lon = 300 - 15 * h;                      // 北京时间 12:00 → 120°E
       return ((lon + 180) % 360 + 360) % 360 - 180;  // 归一化到 [-180, 180]
     };
     const sunVec = () => E.latLonToPoint(decl(), sunLon(), R);
-
-    /* ---------- 夜半球面片（按太阳位置缓存） ---------- */
-    const buildNight = (sun) => {
-      const key = `${decl().toFixed(1)}|${sunLon().toFixed(1)}`;
-      if (nightCache.key === key) return nightCache.faces;
-      const faces = [];
-      const step = 8;
-      for (let lat = -90; lat < 90; lat += step) {
-        for (let lon = -180; lon < 180; lon += step) {
-          const cen = E.latLonToPoint(lat + step / 2, lon + step / 2, R);
-          const n = T.norm(cen);
-          if (T.dot(n, sun) > -0.02) continue;      // 只留夜半球
-          faces.push({
-            pts: [
-              E.latLonToPoint(lat, lon, R * 0.999),
-              E.latLonToPoint(lat, lon + step, R * 0.999),
-              E.latLonToPoint(lat + step, lon + step, R * 0.999),
-              E.latLonToPoint(lat + step, lon, R * 0.999)
-            ],
-            normal: n,
-            center: cen
-          });
-        }
-      }
-      nightCache = { key, faces };
-      return faces;
-    };
 
     /* ---------- 晨昏线（90° 大圆） ---------- */
     const terminatorPoints = (sun, r) => {
@@ -211,20 +188,15 @@
       /* 大气辉光 + 地球 */
       E.atmosphere(c, cm, w, h, R, 'rgba(96,180,255,', 1.2);
       E.drawRealistic(c, cm, w, h, R, {
-        sample: wide ? 420 : 260,
+        sample: wide ? 330 : 220,
         time: t,
         clouds: true,
-        cloudWind: 1
+        cloudWind: 1,
+        sunDir: T.norm(sun)
       });
 
-      /* 夜半球：晨昏线 + 球轮廓围成多边形，往夜侧那一半绕 */
+      /* 球心投影与晨昏线 */
       const gc = T.project(cm, { x: 0, y: 0, z: 0 }, w, h);
-      const gr = T.project(cm, T.mul(T.norm(cm.right || { x: 1, y: 0, z: 0 }), R), w, h);
-      const Rp = Math.hypot(gr.x - gc.x, gr.y - gc.y) || Math.min(w, h) * 0.3;
-      const TAU = Math.PI * 2;
-      const norm2 = (x) => { x %= TAU; if (x < 0) x += TAU; return x; };
-      const arcLen = (a, b) => norm2(b - a);
-      const inArc = (a, b, x) => norm2(x - a) <= arcLen(a, b);
 
       // 晨昏线在球面上的可见段（球体遮挡会把它切成若干段，取最长一段）
       const termSegments = () => {
@@ -252,45 +224,6 @@
         return segs[0] || [];
       };
       const tseg = termSegments();
-
-      // 夜半球：逐面片判断（朝相机 且 背光），不依赖全局方向
-      {
-        const stepLat = 6;
-        let lit = 0;
-        const q = [];
-        for (let la = -90; la < 90; la += stepLat) {
-          for (let lo = -180; lo < 180; lo += stepLat * 1.4) {
-            const cen = E.latLonToPoint(la + stepLat / 2, lo + stepLat * 0.7, R);
-            const n = T.norm(cen);
-            if (T.dot(n, sun) >= -0.01) continue;                 // 昼
-            const toEye = T.norm(T.sub(cm.eye, cen));
-            if (T.dot(n, toEye) <= 0.02) continue;                // 背向相机
-            const a = T.project(cm, E.latLonToPoint(la, lo, R * 0.999), w, h);
-            const b = T.project(cm, E.latLonToPoint(la, lo + stepLat * 1.4, R * 0.999), w, h);
-            const d = T.project(cm, E.latLonToPoint(la + stepLat, lo + stepLat * 1.4, R * 0.999), w, h);
-            const e2 = T.project(cm, E.latLonToPoint(la + stepLat, lo, R * 0.999), w, h);
-            if (!a.on || !b.on || !d.on || !e2.on) continue;
-            q.push([a, b, d, e2]);
-            lit++;
-          }
-        }
-        c.save();
-        c.beginPath();
-        c.arc(gc.x, gc.y, Rp * 1.004, 0, TAU);
-        c.clip();
-        c.fillStyle = 'rgba(5,12,28,.60)';
-        for (const f of q) {
-          c.beginPath();
-          c.moveTo(f[0].x, f[0].y);
-          c.lineTo(f[1].x, f[1].y);
-          c.lineTo(f[2].x, f[2].y);
-          c.lineTo(f[3].x, f[3].y);
-          c.closePath();
-          c.fill();
-        }
-        c.restore();
-        if (window.__ROT_DEBUG__) console.log('night faces', lit);
-      }
 
       /* 高光 */
       E.specular(c, cm, w, h, R, T.norm(sun), 0.55);
@@ -510,6 +443,16 @@
       }
     });
 
+    const seasonSeg = U.segmented({
+      label: '季节（太阳直射点）', accent,
+      options: SEASONS.map((s) => ({ label: s.label })),
+      value: 0,
+      onChange: (i) => {
+        dayOfYear = SEASONS[i].doy;
+        update();
+      }
+    });
+
     const tgTerm = U.toggle({
       label: '晨昏线', value: true, accent,
       onChange: (v) => { showTerm = v; }
@@ -525,7 +468,7 @@
 
     brow.append(playBtn);
     row.append(brow);
-    ctrls.append(hrow, row, viewSeg.el, tgTerm.el, tgLine.el, tgLab.el);
+    ctrls.append(seasonSeg.el, hrow, row, viewSeg.el, tgTerm.el, tgLine.el, tgLab.el);
     shell.append(ctrls);
 
     /* ---------- 读数 ---------- */
@@ -545,12 +488,13 @@
       const d = decl();
       const sl = sunLon();
       const lonTxt = Math.abs(sl) < 0.5 ? '0°' : (sl > 0 ? `${sl.toFixed(1)}°E` : `${(-sl).toFixed(1)}°W`);
-      ro.set('sub', `${d >= 0 ? d.toFixed(1) + '°N' : (-d).toFixed(1) + '°S'} · ${lonTxt}`);
+      const latTxt = Math.abs(d) < 0.05 ? '0.0°（赤道）' : (d > 0 ? d.toFixed(1) + '°N' : (-d).toFixed(1) + '°S');
+      ro.set('sub', `${latTxt} · ${lonTxt}`);
       const t = 90 - Math.abs(d);
       ro.set('term', `${t.toFixed(1)}°N / ${t.toFixed(1)}°S`);
       if (Math.abs(d) < 0.4) ro.set('polar', '无（全球昼夜等长）');
-      else if (d > 0) ro.set('polar', `${t.toFixed(1)}°N 以北极昼`);
-      else ro.set('polar', `${t.toFixed(1)}°S 以南极昼`);
+      else if (d > 0) ro.set('polar', `${t.toFixed(1)}°N 以北为极昼`);
+      else ro.set('polar', `${t.toFixed(1)}°S 以南为极昼`);
     };
     update();
     const iv = setInterval(update, 300);
