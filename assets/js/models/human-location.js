@@ -1,4 +1,4 @@
-﻿/* =========================================================
+/* =========================================================
    模型 11 · 区位因素分析
    多因子加权选址：权重一变，最优区位就迁移
    ========================================================= */
@@ -49,7 +49,7 @@
     { id: 'steel', name: '钢铁冶炼', mod: { trans: 1.45, market: 1.00, labor: 0.85, energy: 1.65, env: 1.55, tech: 1.05, cluster: 1.10 },
       note: '吃电吃矿，运输量大，环保卡得最死。' },
     { id: 'mine', name: '矿场（采掘）', mod: { trans: 1.30, market: 0.45, labor: 1.10, energy: 1.95, env: 1.25, tech: 0.70, cluster: 0.80 },
-      note: '矿在哪就只能在哪，市场几乎不影响选址。' },
+      note: '资源指向型：先受示意矿产富集区硬约束，只在矿区内比较运输、能源与环保条件。' },
     { id: 'chip', name: '芯片厂', mod: { trans: 1.00, market: 1.10, labor: 0.60, energy: 1.15, env: 1.40, tech: 1.95, cluster: 1.55 },
       note: '拼人才、拼净化环境、拼上下游配套。' },
     { id: 'auto', name: '汽车装配', mod: { trans: 1.40, market: 1.20, labor: 1.00, energy: 1.20, env: 1.00, tech: 1.10, cluster: 1.70 },
@@ -91,12 +91,14 @@
       const base = ARCH[archIdx].base;
       const mod = INDUSTRY[indIdx].mod;
       const raw = {};
-      let sum = 0;
       for (const f of FACTORS) {
-        const v = Math.max(0.02, (base[f.key] || 0.1) * eraMul(f.key, yearU) * (mod[f.key] || 1));
-        raw[f.key] = v;
-        sum += v;
+        raw[f.key] = Math.max(0.02, (base[f.key] || 0.1) * eraMul(f.key, yearU) * (mod[f.key] || 1));
       }
+      // 采掘业是资源指向型：默认把“能源/原料（此处代表矿产禀赋）”抬为主导分量；
+      // 空间上另设矿产富集区硬约束，用户仍可手动调权比较其他因子。
+      if (INDUSTRY[indIdx].id === 'mine') raw.energy *= 4.0;
+      let sum = 0;
+      for (const f of FACTORS) sum += raw[f.key];
       for (const f of FACTORS) raw[f.key] = raw[f.key] / sum;
       return raw;
     };
@@ -119,6 +121,21 @@
     const LABOR = { x: 0.80, y: 0.76, r: 0.14 };       // 劳动力密集区
     const POWER = { x: 0.44, y: 0.86, r: 0.10 };       // 能源点
     const PARK = { x: 0.86, y: 0.20, r: 0.13 };        // 生态保护区
+    // 示意矿产富集区（教学简化，非真实矿界）：采掘业只能在其中选址
+    const DEPOSITS = [
+      { id: 'W', name: '西翼矿产富集区', x: 0.34, y: 0.64, rx: 0.145, ry: 0.105 },
+      { id: 'N', name: '北翼矿产富集区', x: 0.50, y: 0.195, rx: 0.105, ry: 0.075 }
+    ];
+    const isMine = () => INDUSTRY[indIdx].id === 'mine';
+    const depositAt = (x, y) => {
+      let best = -1;
+      for (const d of DEPOSITS) {
+        const q = ((x - d.x) / d.rx) ** 2 + ((y - d.y) / d.ry) ** 2;
+        if (q <= 1) best = Math.max(best, 1 - q);   // 0 边界 → 1 中心（相对品位）
+      }
+      return best;
+    };
+    const inPark = (x, y) => Math.hypot(x - PARK.x, y - PARK.y) <= PARK.r;
 
     // 各类因子得分函数（0-1）
     const scoreTrans = (x, y) => {
@@ -141,17 +158,27 @@
       return U.clamp(1 - d / 0.42, 0, 1);
     };
     const scoreEnergy = (x, y) => {
+      if (isMine()) {
+        // 对采掘业而言，“能源/原料”这一维首先代表可采矿产的相对禀赋；
+        // 富集区之外为 0，并由 totalScore 的硬约束直接排除。
+        const dv = depositAt(x, y);
+        return dv < 0 ? 0 : U.clamp(0.55 + 0.45 * Math.sqrt(dv), 0, 1);
+      }
       const d = Math.hypot(x - POWER.x, y - POWER.y);
       return U.clamp(1 - d / 0.38, 0, 1);
     };
     const scoreEnv = (x, y) => {
-      // 远离城区 + 靠近生态区 + 下风向
+      // 环境适宜度 = 对敏感区的避让：保护区内为 0，越靠边界得分越低；
+      // 同时远离城区，避开位于城区上风向（北侧/西北侧）的敏感方位。
       const dCity = Math.hypot(x - CITY.x, y - CITY.y);
       const envSafe = U.clamp((dCity - 0.12) / 0.28, 0, 1);
-      const nearPark = U.clamp(1 - Math.hypot(x - PARK.x, y - PARK.y) / 0.35, 0, 1);
-      // 城区西北侧为环境敏感区（上风向）
-      const upwind = U.clamp((y - 0.36) / 0.25, 0, 1) * U.clamp((0.5 - x) / 0.3, 0, 1);
-      return U.clamp(envSafe * 0.7 + nearPark * 0.3 - upwind * 0.35, 0, 1);
+      const dPark = Math.hypot(x - PARK.x, y - PARK.y);
+      if (dPark <= PARK.r) return 0;
+      const awayPark = U.clamp((dPark - PARK.r) / 0.30, 0, 1);
+      // 画布坐标 y 向南增大：城区以北（较小 y）的西北侧为敏感上风向
+      const upwind = U.clamp((CITY.y - 0.04 - y) / 0.24, 0, 1) * U.clamp((CITY.x - 0.08 - x) / 0.30, 0, 1);
+      const base = 0.72 * awayPark + 0.28 * envSafe;
+      return U.clamp(base * (1 - 0.45 * upwind), 0, 1);
     };
     const scoreTech = (x, y) => {
       // 技术、人才靠近城区与研究机构
@@ -177,6 +204,9 @@
         tech: scoreTech(x, y),
         cluster: scoreCluster(x, y)
       };
+      // 硬约束：生态保护区禁建；采掘业只允许落在示意矿产富集区内
+      if (inPark(x, y)) return { total: 0, parts: s, restricted: 'park' };
+      if (isMine() && depositAt(x, y) < 0) return { total: 0, parts: s, restricted: 'deposit' };
       let sum = 0, wsum = 0;
       for (const f of FACTORS) { sum += s[f.key] * weights[f.key]; wsum += weights[f.key]; }
       return { total: wsum ? sum / wsum : 0, parts: s };
@@ -280,6 +310,40 @@
       c.restore();
       U.text(c, '铁路', PX(RAIL.x) + 7, my + 14, { size: 8.5, color: 'rgba(200,215,240,.65)' });
 
+      // 矿产资源图层：仅采掘业显示，作为该行业的硬约束区
+      if (isMine()) {
+        for (const d of DEPOSITS) {
+          const dx = PX(d.x), dy = PY(d.y), rx = d.rx * mw, ry = d.ry * mh;
+          c.save();
+          c.beginPath();
+          c.ellipse(dx, dy, rx, ry, 0, 0, U.TAU);
+          c.fillStyle = 'rgba(245,158,11,.20)';
+          c.fill();
+          c.clip();
+          c.strokeStyle = 'rgba(251,191,36,.28)';
+          c.lineWidth = 1;
+          for (let off = -rx - ry; off <= rx + ry; off += 13) {
+            c.beginPath();
+            c.moveTo(dx + off - ry, dy - ry);
+            c.lineTo(dx + off + ry, dy + ry);
+            c.stroke();
+          }
+          c.restore();
+          c.save();
+          c.strokeStyle = '#fbbf24';
+          c.lineWidth = 1.5;
+          c.setLineDash([5, 4]);
+          c.beginPath();
+          c.ellipse(dx, dy, rx, ry, 0, 0, U.TAU);
+          c.stroke();
+          c.restore();
+          // 名称放在富集区上缘之外，给中心的最优标记/标签让位
+          U.text(c, d.name, dx, dy - ry - 7, {
+            size: 9, align: 'center', weight: 700, color: '#ffe08a', shadow: 4
+          });
+        }
+      }
+
       // 城市（市场）
       c.save();
       const cityR = Math.max(8, CITY.r * mw);
@@ -299,7 +363,9 @@
       c.strokeStyle = 'rgba(74,222,128,.55)';
       c.setLineDash([5, 4]);
       c.lineWidth = 1.4;
-      c.beginPath(); c.arc(PX(LABOR.x), PY(LABOR.y), Math.max(6, LABOR.r * mw), 0, U.TAU); c.stroke();
+      c.beginPath();
+      c.ellipse(PX(LABOR.x), PY(LABOR.y), Math.max(6, LABOR.r * mw), Math.max(4, LABOR.r * mh), 0, 0, U.TAU);
+      c.stroke();
       c.restore();
       U.text(c, '劳动力密集区', PX(LABOR.x), PY(LABOR.y), {
         size: 8.8, align: 'center', color: 'rgba(150,240,180,.9)'
@@ -309,7 +375,9 @@
       c.save();
       c.strokeStyle = 'rgba(251,113,133,.6)';
       c.lineWidth = 1.4;
-      c.beginPath(); c.arc(PX(POWER.x), PY(POWER.y), Math.max(5, POWER.r * mw), 0, U.TAU); c.stroke();
+      c.beginPath();
+      c.ellipse(PX(POWER.x), PY(POWER.y), Math.max(5, POWER.r * mw), Math.max(4, POWER.r * mh), 0, 0, U.TAU);
+      c.stroke();
       c.restore();
       U.text(c, '能源基地', PX(POWER.x), PY(POWER.y) + 18, {
         size: 8.8, align: 'center', color: 'rgba(255,160,175,.9)'
@@ -318,8 +386,10 @@
       // 生态区
       c.save();
       c.fillStyle = 'rgba(34,197,94,.14)';
-      c.beginPath(); c.arc(PX(PARK.x), PY(PARK.y), Math.max(6, PARK.r * mw), 0, U.TAU); c.fill();
-      c.strokeStyle = 'rgba(120,220,150,.4)';
+      c.beginPath();
+      c.ellipse(PX(PARK.x), PY(PARK.y), Math.max(6, PARK.r * mw), Math.max(4, PARK.r * mh), 0, 0, U.TAU);
+      c.fill();
+      c.strokeStyle = 'rgba(120,220,150,.52)';
       c.stroke();
       c.restore();
       U.text(c, '生态保护区', PX(PARK.x), PY(PARK.y), {
@@ -343,7 +413,9 @@
 
       /* ---- 候选点 ---- */
       // 最优
-      const bx = PX(best.x), by = PY(best.y);
+      const bx = U.clamp(PX(best.x), mx + 13, mx + mw - 13);
+      const byRaw = PY(best.y);
+      const by = U.clamp(byRaw, my + 14, my + mh - 14);
       c.save();
       c.strokeStyle = '#ffd166';
       c.lineWidth = 2;
@@ -356,13 +428,17 @@
       c.save();
       c.font = '600 10px "PingFang SC",system-ui,sans-serif';
       const lw = c.measureText(label).width;
-      U.roundRect(c, bx - lw / 2 - 7, by + 14, lw + 14, 18, 5);
+      const labelX = U.clamp(bx, mx + lw / 2 + 9, mx + mw - lw / 2 - 9);
+      // 靠近底边时把标签放到圆环上方，圆环本身也留在画布安全区内
+      const below = by + 34 <= h - 6;
+      const boxY = below ? by + 14 : by - 32;
+      U.roundRect(c, labelX - lw / 2 - 7, boxY, lw + 14, 18, 5);
       c.fillStyle = 'rgba(20,16,4,.9)';
       c.fill();
       c.strokeStyle = 'rgba(255,209,102,.7)';
       c.stroke();
       c.restore();
-      U.text(c, label, bx, by + 23, { size: 10, align: 'center', color: '#ffd166', weight: 700 });
+      U.text(c, label, labelX, boxY + 9, { size: 10, align: 'center', color: '#ffd166', weight: 700 });
 
       // 点击点
       if (selected) {
@@ -441,7 +517,13 @@
             selected = p;
             const res = totalScore(p.x, p.y);
             if (window.GEO.toast) {
-              window.GEO.toast(`该点综合得分 ${Math.round(res.total * 100)}｜最优区位得分 ${Math.round(best.score * 100)}`);
+              if (res.restricted === 'park') {
+                window.GEO.toast('该点位于生态保护区（禁建），综合得分记 0');
+              } else if (res.restricted === 'deposit') {
+                window.GEO.toast('该点不在示意矿产富集区：采掘业只允许在富集区内选址');
+              } else {
+                window.GEO.toast(`该点综合得分 ${Math.round(res.total * 100)}｜最优区位得分 ${Math.round(best.score * 100)}`);
+              }
             }
           }
           box.style.cursor = p ? 'crosshair' : 'default';
@@ -508,7 +590,7 @@
         format: (v) => Math.round(v * 100) + '%',
         accent: f.color,
         onInput: (v) => {
-          weights[f.key] = Math.max(0.01, v);
+          weights[f.key] = U.clamp(v, 0, 1);
           renorm();
           refreshSliders();
           best = findBest();
@@ -530,13 +612,17 @@
     shell.append(ro.el);
 
     const noteEl = U.el('div', 'model-note');
+    const legendEl = U.legend(FACTORS.map((f) => ({ label: f.name, color: f.color })));
+    const depositLegend = U.el('span', null, '<i style="background:#fbbf24"></i>矿产富集区（采掘硬约束）');
+    const parkLegend = U.el('span', null, '<i style="background:#22c55e"></i>生态保护区（禁建）');
+    legendEl.append(depositLegend, parkLegend);
     const update = () => {
       ro.set('best', Math.round(best.score * 100));
       // 位置描述（相对城市）
       const dx = best.x - CITY.x, dy = best.y - CITY.y;
       const ns = dy < -0.08 ? '北' : dy > 0.08 ? '南' : '';
       const ew = dx < -0.08 ? '西' : dx > 0.08 ? '东' : '';
-      ro.set('pos', (ew + ns || '城市附近') + '侧');
+      ro.set('pos', ew + ns ? ew + ns + '侧' : '城市附近');
       ro.set('type', INDUSTRY[indIdx].name + ' · ' + ARCH[archIdx].name + ' · ' + Math.round(1950 + yearU * 75) + '年');
       let sw = 0;
       for (const f of FACTORS) sw += weights[f.key];
@@ -546,18 +632,19 @@
       for (const f of FACTORS) if (weights[f.key] > dv) { dv = weights[f.key]; dom = f; }
       ro.set('dom', dom.name);
       noteEl.textContent = ARCH[archIdx].note + INDUSTRY[indIdx].note +
+        (isMine() ? ' 采矿硬约束：仅在两条示意矿产富集区内选址，富集区外得分为 0；能源/原料权重在此代表矿产禀赋。' : '') +
+        ' 生态保护区为禁建硬约束；环境得分衡量远离保护区、城区与上风向敏感侧的避让程度。' +
         ' 权重不是拍脑袋定的，它由"什么厂子 + 什么年代"共同决定：同样是工厂，1950 年拼的是劳动力和原料，' +
         '2025 年拼的是技术、供应链和环境容量。所有因素的权重加起来恒等于 100%，' +
         '拖动任意一条，其余会自动按比例让位——一个因素变重要，别的必然变次要。';
+      depositLegend.style.display = isMine() ? '' : 'none';
     };
     update();
     const iv = setInterval(update, 400);
 
-    shell.append(U.legend(FACTORS.map((f) => ({ label: f.name, color: f.color }))));
+    shell.append(legendEl);
     shell.append(noteEl);
 
     return { destroy() { clearInterval(iv); stage.destroy(); } };
   };
 })(window.GEO);
-
-
