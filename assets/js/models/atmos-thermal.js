@@ -50,11 +50,25 @@
 
     const SC = () => SCENES[scene];
 
+    /* 冷热判定：以实际温度为准，不绑定场景的左右位置 */
+    const dT = () => tRight - tLeft;
+    const isCalm = () => Math.abs(dT()) < 0.5;
+    const rightHot = () => dT() > 0.5;
+    const leftHot = () => dT() < -0.5;
+    const HOT_COL = '#fb923c', COLD_COL = '#38bdf8', CALM_COL = '#8fa3bf';
+    const sideColor = (left) => isCalm() ? CALM_COL : ((left ? leftHot() : rightHot()) ? HOT_COL : COLD_COL);
+    const sideName = (left) => {
+      const sc = SC();
+      if (sc.id === 'basic') return isCalm() ? '同温' : ((left ? leftHot() : rightHot()) ? '热' : '冷');
+      return left ? sc.left.name : sc.right.name;
+    };
+
     /* ---- 环流路径（贝塞尔闭合环路） ---- */
     // 返回路径上的点：参数 s∈[0,1) 沿环路
-    const pathAt = (s, geo) => {
+    const pathAt = (s, geo, rev) => {
       const { xL, xR, yTop, yBot, rx } = geo;
       s = ((s % 1) + 1) % 1;
+      if (rev) s = 1 - s;            // 左侧更热时沿同一闭合路径反向走
       // 分成 4 段：右侧上升、顶部向左、左侧下沉、底部向右
       const seg = s * 4;
       const k = Math.floor(seg);
@@ -119,41 +133,62 @@
       drawHeat(c, xL, groundY, SC().left.color, tLeft, t, true);
 
       // 地面标签：以气压为主，冷热／场景名 ＋ 温度 作小字
-      const risingNow = tRight > tLeft;          // 右侧更热 → 右侧气流上升
-      const lLabel = risingNow ? '高压' : '低压';
-      const rLabel = risingNow ? '低压' : '高压';
+      const cal = isCalm();
+      const risingN = rightHot();
+      const rev = leftHot();
+      const lLabel = cal ? '' : (risingN ? '高压' : '低压');
+      const rLabel = cal ? '' : (risingN ? '低压' : '高压');
       const cHigh = '#f87171', cLow = '#60a5fa';
       const lx = xL * 0.5, rx = w - (w - xR) * 0.5;
 
-      U.text(c, lLabel, lx, groundY + 19, {
-        size: narrow ? 11.5 : 13, align: 'center', weight: 800,
-        color: lLabel === '高压' ? cHigh : cLow
-      });
-      U.text(c, `${SC().left.name} · ${tLeft.toFixed(0)} ℃`, lx, groundY + 33, {
-        size: narrow ? 8.5 : 9.5, align: 'center', color: U.rgba(SC().left.color, 0.95)
-      });
-      U.text(c, rLabel, rx, groundY + 19, {
-        size: narrow ? 11.5 : 13, align: 'center', weight: 800,
-        color: rLabel === '高压' ? cHigh : cLow
-      });
-      U.text(c, `${SC().right.name} · ${tRight.toFixed(0)} ℃`, rx, groundY + 33, {
-        size: narrow ? 8.5 : 9.5, align: 'center', color: U.rgba(SC().right.color, 0.95)
-      });
+      if (cal) {
+        U.text(c, '同温 · 无环流', lx, groundY + 19, {
+          size: narrow ? 11 : 12.5, align: 'center', weight: 800, color: '#9fb2cc'
+        });
+        U.text(c, `${sideName(true)} · ${tLeft.toFixed(0)} ℃`, lx, groundY + 33, {
+          size: narrow ? 8.5 : 9.5, align: 'center', color: 'rgba(180,200,225,.9)'
+        });
+        U.text(c, '同温 · 无环流', rx, groundY + 19, {
+          size: narrow ? 11 : 12.5, align: 'center', weight: 800, color: '#9fb2cc'
+        });
+        U.text(c, `${sideName(false)} · ${tRight.toFixed(0)} ℃`, rx, groundY + 33, {
+          size: narrow ? 8.5 : 9.5, align: 'center', color: 'rgba(180,200,225,.9)'
+        });
+        U.text(c, '两侧地表温度相同，没有气压差，空气不产生定向环流', w * 0.5, yTop + (yBot - yTop) * 0.5, {
+          size: narrow ? 10 : 12, align: 'center', weight: 600, color: 'rgba(170,190,215,.75)'
+        });
+      } else {
+        U.text(c, lLabel, lx, groundY + 19, {
+          size: narrow ? 11.5 : 13, align: 'center', weight: 800,
+          color: lLabel === '高压' ? cHigh : cLow
+        });
+        U.text(c, `${sideName(true)} · ${tLeft.toFixed(0)} ℃`, lx, groundY + 33, {
+          size: narrow ? 8.5 : 9.5, align: 'center', color: U.rgba(sideColor(true), 0.95)
+        });
+        U.text(c, rLabel, rx, groundY + 19, {
+          size: narrow ? 11.5 : 13, align: 'center', weight: 800,
+          color: rLabel === '高压' ? cHigh : cLow
+        });
+        U.text(c, `${sideName(false)} · ${tRight.toFixed(0)} ℃`, rx, groundY + 33, {
+          size: narrow ? 8.5 : 9.5, align: 'center', color: U.rgba(sideColor(false), 0.95)
+        });
+      }
 
       /* ---- 环流 ---- */
-      const strength = U.clamp(Math.abs(tRight - tLeft) / 16, 0.08, 1.4);
+      const strength = cal ? 0 : U.clamp(Math.abs(tRight - tLeft) / 16, 0.08, 1.4);
       const n = Math.round(14 + strength * 12);
       if (particles.length !== n) {
         particles = Array.from({ length: n }, (_, i) => ({ s: i / n, sp: 0.045 + Math.random() * 0.02 }));
       }
 
+      if (!cal) {
       // 主环流线
       c.save();
       c.strokeStyle = U.rgba(accent, 0.30);
       c.lineWidth = 2.2;
       c.beginPath();
       for (let i = 0; i <= 120; i++) {
-        const p = pathAt(i / 120, geo);
+        const p = pathAt(i / 120, geo, rev);
         if (i === 0) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y);
       }
       c.closePath();
@@ -165,11 +200,11 @@
         for (const pt of particles) {
           pt.s += pt.sp * 60 * 0.016 * speed * (0.4 + strength);
           if (pt.s > 1) pt.s -= 1;
-          const p = pathAt(pt.s, geo);
-          const p2 = pathAt(pt.s + 0.004, geo);
+          const p = pathAt(pt.s, geo, rev);
+          const p2 = pathAt(pt.s + 0.004, geo, rev);
           const ang = Math.atan2(p2.y - p.y, p2.x - p.x);
-          const hot = p.y < (yTop + yBot) / 2 ? (p.x > w * 0.5) : (p.x > w * 0.5);
-          const col = hot ? SC().right.color : SC().left.color;
+          const hot = p.y < (yTop + yBot) / 2 ? risingN : !risingN;
+          const col = hot ? HOT_COL : COLD_COL;
           c.save();
           c.translate(p.x, p.y);
           c.rotate(ang);
@@ -188,9 +223,9 @@
 
       /* ---- 垂直运动标注 ---- */
       const upX = xR, downX = xL;
-      const rising = risingNow;
-      drawVertical(c, rising ? upX : downX, groundY - 20, yTop + 30, true, U.rgba(SC()[rising ? 'right' : 'left'].color, 0.9), narrow);
-      drawVertical(c, rising ? downX : upX, yTop + 30, groundY - 20, false, U.rgba(SC()[rising ? 'left' : 'right'].color, 0.9), narrow);
+      const rising = risingN;
+      drawVertical(c, rising ? upX : downX, groundY - 20, yTop + 30, true, U.rgba(sideColor(!rising), 0.9), narrow);
+      drawVertical(c, rising ? downX : upX, yTop + 30, groundY - 20, false, U.rgba(sideColor(rising), 0.9), narrow);
 
       /* ---- 气压标注 ---- */
       if (showPressure) {
@@ -209,24 +244,25 @@
           });
         }
       }
+      }
 
       /* ---- 顶部标题 ---- */
       U.text(c, SC().name, 16, 22, { size: 12, weight: 700, color: '#dbe9ff' });
-      U.text(c, SC().ground + ' · 环流强度 ' + (strength * 100).toFixed(0) + '%', 16, 40, {
+      U.text(c, SC().ground + ' · ' + (cal ? '无环流' : '环流强度 ' + (strength * 100).toFixed(0) + '%'), 16, 40, {
         size: 9.8, color: 'rgba(140,168,210,.75)'
       });
 
       // 近地面风
-      const windDir = rising ? -1 : 1;
-      if (yBot > yTop + 40) {
-        // 近地面风由高压吹向低压：右侧上升（右低压）时从右往左吹
-        const fromLeft = rising;   // true = 左（高压）→ 右（低压）
+      const windDir = risingN ? -1 : 1;
+      if (!cal && yBot > yTop + 40) {
+        // 近地面风由高压吹向低压（冷处 → 热处）
+        const fromLeft = risingN;   // true = 左（高压）→ 右（低压）
         U.arrow(c, fromLeft ? xL + 60 : xR - 60, yBot + 8, fromLeft ? xR - 60 : xL + 60, yBot + 8,
           'rgba(200,225,255,.62)', 1.6, 7);
         const windTxt = SC().id === 'sea'
-          ? (rising ? '近地面风（海风）：海洋 → 陆地' : '近地面风（陆风）：陆地 → 海洋')
+          ? (risingN ? '近地面风（海风）：海洋 → 陆地' : '近地面风（陆风）：陆地 → 海洋')
           : SC().id === 'city'
-            ? (rising ? '近地面风：郊区 → 城市' : '近地面风：城市 → 郊区')
+            ? (risingN ? '近地面风：郊区 → 城市' : '近地面风：城市 → 郊区')
             : '近地面风：高压 → 低压';
         U.text(c, windTxt, w * 0.5, yBot + 24, {
           size: 9.5, align: 'center', color: 'rgba(190,215,250,.85)', weight: 600
@@ -340,11 +376,11 @@
 
     const update = () => {
       const diff = Math.abs(tRight - tLeft);
-      const rising = tRight > tLeft;
+      const calm = diff < 0.5;
       ro.set('diff', diff.toFixed(1), '℃');
-      ro.set('dir', rising ? '左 → 右' : diff < 0.5 ? '无环流' : '右 → 左');
-      ro.set('up', rising ? SC().right.name : SC().left.name);
-      ro.set('down', rising ? SC().left.name : SC().right.name);
+      ro.set('dir', calm ? '无环流' : rightHot() ? '左 → 右' : '右 → 左');
+      ro.set('up', calm ? '—' : rightHot() ? sideName(false) : sideName(true));
+      ro.set('down', calm ? '—' : rightHot() ? sideName(true) : sideName(false));
       // 场景说明
       noteEl.textContent = SC().note;
     };
