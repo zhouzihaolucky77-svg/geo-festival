@@ -321,6 +321,18 @@
       c.fill();
       c.restore();
 
+      // 洞内暖光（像有光从洞厅深处漫出来）
+      c.save();
+      cavePath(0, 0, 1);
+      c.clip();
+      const glowIn = c.createRadialGradient(caveCX - caveRX * 0.15, caveCY - caveRY * 0.05, 2, caveCX, caveCY, caveRX * 1.08);
+      glowIn.addColorStop(0, 'rgba(255,190,120,.17)');
+      glowIn.addColorStop(0.5, 'rgba(255,150,90,.06)');
+      glowIn.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = glowIn;
+      c.fillRect(caveCX - caveRX * 1.3, caveCY - caveRY * 1.5, caveRX * 2.6, caveRY * 3.0);
+      c.restore();
+
       // 洞穴整体轮廓光（岩—洞交界的高光）
       cavePath(0, 0, 1);
       c.strokeStyle = 'rgba(206,182,142,.42)';
@@ -492,6 +504,21 @@
         c.fillStyle = 'rgba(24,48,20,.20)';
         c.fill();
       }
+      // 草丛：贴近峰脚的几笔短线，让草地不只是一块平涂
+      for (let i = 0; i < 90; i++) {
+        const gp = topPt(hash(i * 3.7 + 2), hash(i * 6.1 + 5));
+        const gh = 3 + hash(i * 2.3) * 4;
+        c.beginPath();
+        c.moveTo(gp.x, gp.y);
+        c.lineTo(gp.x - 1.5, gp.y - gh);
+        c.moveTo(gp.x, gp.y);
+        c.lineTo(gp.x + 0.4, gp.y - gh * 1.15);
+        c.moveTo(gp.x, gp.y);
+        c.lineTo(gp.x + 2.0, gp.y - gh * 0.85);
+        c.strokeStyle = hash(i * 9.7) > 0.5 ? 'rgba(126,178,96,.42)' : 'rgba(40,78,38,.42)';
+        c.lineWidth = 0.9;
+        c.stroke();
+      }
       c.restore();
       // 顶面外缘
       c.beginPath();
@@ -582,7 +609,6 @@
       c.restore();
 
       /* ---------- 峰林 / 峰丛 ---------- */
-      const PCOL = ['#cfcabb', '#bdb6a4', '#a49c88'];
       const order = PEAKS.slice().sort((a, b) => b.v - a.v);
       for (const pk of order) {
         const shrink = 1.0 - 0.55 * e;
@@ -590,123 +616,154 @@
         const base = topPt(U.clamp(pk.u, 0.05, 0.93), U.clamp(pk.v, 0.05, 0.93));
         // 峰顶不能顶出画布
         const room = base.y - (y0 - Dy) - 6;
-        const ph = Math.max(24, Math.min((Depth * 0.62) * pk.h * shrink, room));
-        const pw = W * pk.w * 1.16 * (1 - 0.14 * e);
+        const ph = Math.max(24, Math.min((Depth * 0.70) * pk.h * shrink, room));
+        const pw = W * pk.w * 1.34 * (1 - 0.14 * e);
+        const seed = pk.u * 91.7 + pk.v * 37.3;
 
-        // 落影
+        // 落影（斜向右下）
         c.beginPath();
-        c.ellipse(base.x + pw * 0.55, base.y + pw * 0.10, pw * 0.95, pw * 0.30, 0, 0, U.TAU);
-        c.fillStyle = 'rgba(10,24,14,.22)';
+        c.ellipse(base.x + pw * 0.55, base.y + pw * 0.10, pw * 1.05, pw * 0.30, 0, 0, U.TAU);
+        c.fillStyle = 'rgba(8,22,12,.26)';
         c.fill();
 
-        // 峰体：塔形，底部外扩、腰部略束、头顶圆钝
-        const NS = 12;
+        // 轮廓采样：塔形 + 不规则起伏（顶部有残留山脊的小尖，不是光滑圆顶）
+        const NPR = 28;
         const prof = (f) => {
-          // f: 0 左底 → 1 右底，返回 [x 偏移比, 高度比]
           const ang = f * Math.PI;
           const sn = Math.sin(ang);
-          // 高度：迅速升到接近顶，顶段才收圆 —— 石灰岩塔的样子
-          const hh2 = Math.pow(sn, 0.52);
-          // 宽度：底部略外扩，往上收成陡壁
-          const ox = Math.cos(ang) * (0.42 + 0.58 * Math.pow(sn, 0.42));
-          return [ox, hh2];
+          const hh2 = Math.pow(sn, 0.40);
+          const ox = Math.cos(ang) * (0.44 + 0.56 * Math.pow(sn, 0.38));
+          const rough = 1 + (hash(f * 17 + seed) - 0.5) * 0.10;
+          return [ox * rough, hh2 * (0.96 + 0.04 * rough)];
         };
-        c.beginPath();
-        for (let i = 0; i <= NS; i++) {
-          const f = i / NS;
+        const sil = [];
+        for (let i = 0; i <= NPR; i++) {
+          const f = i / NPR;
           const [ox, oy] = prof(f);
-          const jag = (hash(i * 3.3 + pk.u * 40) - 0.5) * ph * 0.10;
-          const sx = base.x + ox * pw;
-          const sy = base.y - ph * oy + jag;
-          if (i === 0) c.moveTo(sx, sy); else c.lineTo(sx, sy);
+          const spike = (f > 0.16 && f < 0.84)
+            ? Math.sin(f * Math.PI * (3 + (Math.floor(seed) % 3)) + seed) * 0.035 : 0;
+          sil.push({ x: base.x + ox * pw, y: base.y - ph * (oy + spike) });
         }
-        c.closePath();
-        const pg = c.createLinearGradient(base.x - pw, 0, base.x + pw, 0);
-        pg.addColorStop(0, '#e2ddcf');
-        pg.addColorStop(0.30, PCOL[0]);
-        pg.addColorStop(0.62, PCOL[1]);
-        pg.addColorStop(1, '#8b8471');
+        const traceSil = () => {
+          c.beginPath();
+          c.moveTo(sil[0].x, sil[0].y);
+          for (let i = 1; i < sil.length; i++) c.lineTo(sil[i].x, sil[i].y);
+          c.closePath();
+        };
+
+        // 岩体基色：竖向渐变（顶亮底暗）
+        traceSil();
+        const pg = c.createLinearGradient(0, base.y - ph, 0, base.y);
+        pg.addColorStop(0, '#f1ede2');
+        pg.addColorStop(0.35, '#d9d3c3');
+        pg.addColorStop(0.75, '#a9a08c');
+        pg.addColorStop(1, '#7a715d');
         c.fillStyle = pg;
         c.fill();
-        c.strokeStyle = 'rgba(64,56,44,.55)';
-        c.lineWidth = 1;
-        c.stroke();
 
-        // 竖向岩纹
+        // 体积光影 + 纹理全部限制在峰体轮廓内
         c.save();
-        c.beginPath();
-        c.moveTo(base.x - pw, base.y);
-        for (let i = 0; i <= NS; i++) {
-          const f = i / NS;
-          const sx = base.x - pw + pw * 2 * f;
-          const rise = Math.sin(f * Math.PI) * 0.9 + 0.1;
-          c.lineTo(sx, base.y - ph * rise);
-        }
-        c.lineTo(base.x + pw, base.y);
-        c.closePath();
+        traceSil();
         c.clip();
-        for (let i = 0; i < 4; i++) {
-          const gx = base.x - pw * 0.6 + pw * 1.2 * (i / 3);
+
+        // 右侧背光面
+        const sg = c.createLinearGradient(base.x - pw * 0.1, 0, base.x + pw, 0);
+        sg.addColorStop(0, 'rgba(40,34,24,0)');
+        sg.addColorStop(1, 'rgba(30,26,18,.48)');
+        c.fillStyle = sg;
+        c.fillRect(base.x - pw * 1.3, base.y - ph * 1.15, pw * 2.6, ph * 1.25);
+
+        // 左侧受光高光
+        const hg = c.createLinearGradient(base.x - pw, 0, base.x - pw * 0.08, 0);
+        hg.addColorStop(0, 'rgba(255,250,235,.46)');
+        hg.addColorStop(1, 'rgba(255,250,235,0)');
+        c.fillStyle = hg;
+        c.fillRect(base.x - pw * 1.3, base.y - ph * 1.15, pw * 1.3, ph * 1.25);
+
+        // 石灰岩层理：七道微微起伏的横纹
+        const nBands = 7;
+        for (let i = 1; i < nBands; i++) {
+          const yy = base.y - ph * (i / nBands);
           c.beginPath();
-          c.moveTo(gx, base.y - ph * 0.04);
-          c.lineTo(gx + (hash(i * 5 + pk.u * 30) - 0.5) * pw * 0.4, base.y - ph * 0.86);
-          c.strokeStyle = 'rgba(96,86,70,.28)';
-          c.lineWidth = 0.9;
+          for (let k = 0; k <= 20; k++) {
+            const xx = base.x - pw + (pw * 2) * (k / 20);
+            const wob = Math.sin(k * 0.9 + seed + i) * ph * 0.018;
+            if (k === 0) c.moveTo(xx, yy + wob); else c.lineTo(xx, yy + wob);
+          }
+          c.strokeStyle = 'rgba(92,82,64,' + (0.10 + hash(i + seed) * 0.10) + ')';
+          c.lineWidth = 1.1;
           c.stroke();
         }
-        c.restore();
 
-        // 垂挂植被：贴着石壁长的一丛丛灌丛 —— 喀斯特石山就是这个样子
-        c.save();
-        c.beginPath();
-        for (let i = 0; i <= NS; i++) {
-          const f = i / NS;
-          const [ox, oy] = prof(f);
-          const sx = base.x + ox * pw;
-          const sy = base.y - ph * oy;
-          if (i === 0) c.moveTo(sx, sy); else c.lineTo(sx, sy);
-        }
-        c.closePath();
-        c.clip();
-        const vegN = 10 + Math.floor(hash(pk.u * 77.3 + pk.v * 31.1) * 7);
-        for (let i = 0; i < vegN; i++) {
-          // 灌丛偏爱峰体两侧的凹处：把均匀分布掰成两簇
-          const raw = hash(i * 3.13 + pk.v * 40);
-          const side = hash(i * 9.7 + pk.u * 21) > 0.5 ? 1 : -1;
-          const f = 0.5 + side * (0.10 + raw * 0.40);
-          const [ox, oy] = prof(U.clamp(f, 0.02, 0.98));
-          const lx = base.x + ox * pw * 0.93;
-          const ly = base.y - ph * oy + ph * (0.00 + hash(i * 5.71) * 0.09);
-          const rr = pw * (0.075 + hash(i * 7.37) * 0.075);
-          const gv = c.createLinearGradient(lx - rr, ly - rr, lx + rr, ly + rr);
-          gv.addColorStop(0, 'rgba(112,164,78,.96)');
-          gv.addColorStop(0.55, 'rgba(74,124,54,.95)');
-          gv.addColorStop(1, 'rgba(38,74,32,.94)');
+        // 竖向溶沟（弯曲、不等粗）
+        const nGr = 5 + Math.floor(hash(seed * 1.3) * 3);
+        for (let i = 0; i < nGr; i++) {
+          const gx = base.x + (hash(i * 5.3 + seed) - 0.5) * pw * 1.5;
+          const yTop = base.y - ph * (0.55 + hash(i * 2.9 + seed) * 0.42);
           c.beginPath();
-          c.ellipse(lx, ly, rr, rr * (1.7 + hash(i * 4.4) * 2.2), 0, 0, U.TAU);
+          c.moveTo(gx, yTop);
+          c.quadraticCurveTo(gx + (hash(i + seed) - 0.5) * pw * 0.18, (yTop + base.y) / 2,
+            gx + (hash(i * 7 + seed) - 0.5) * pw * 0.22, base.y);
+          c.strokeStyle = 'rgba(54,46,34,' + (0.14 + hash(i * 3 + seed) * 0.16) + ')';
+          c.lineWidth = 1 + hash(i * 4 + seed) * 1.2;
+          c.stroke();
+        }
+
+        // 岩石斑点
+        for (let i = 0; i < 26; i++) {
+          const sx = base.x + (hash(i * 3.1 + seed) - 0.5) * pw * 1.7;
+          const sy = base.y - ph * hash(i * 7.7 + seed) * 0.95;
+          c.fillStyle = hash(i + seed) > 0.5 ? 'rgba(255,248,232,.30)' : 'rgba(60,52,38,.22)';
+          c.fillRect(sx, sy, 1.6 + hash(i * 2 + seed) * 1.6, 1.2 + hash(i * 5 + seed));
+        }
+
+        // 山脚青苔暗带
+        const mg = c.createLinearGradient(0, base.y - ph * 0.16, 0, base.y);
+        mg.addColorStop(0, 'rgba(52,88,46,0)');
+        mg.addColorStop(1, 'rgba(44,78,40,.34)');
+        c.fillStyle = mg;
+        c.fillRect(base.x - pw * 1.3, base.y - ph * 0.16, pw * 2.6, ph * 0.16);
+
+        // 垂挂植被：贴着石壁、上密下疏的一簇簇灌丛
+        const vegN = 16 + Math.floor(hash(seed * 2.1) * 10);
+        for (let i = 0; i < vegN; i++) {
+          const f = 0.06 + hash(i * 3.13 + seed) * 0.88;
+          const [ox, oy] = prof(f);
+          const drop = hash(i * 9.3 + seed) * ph * 0.16;
+          if (drop > ph * 0.22) continue;
+          const lx = base.x + ox * pw * 0.90;
+          const ly = base.y - ph * oy + ph * 0.02 + drop;
+          const rr = pw * (0.045 + hash(i * 7.37 + seed) * 0.06);
+          const gv = c.createRadialGradient(lx - rr * 0.4, ly - rr * 0.6, rr * 0.2, lx, ly, rr * 2.6);
+          gv.addColorStop(0, 'rgba(128,178,88,.95)');
+          gv.addColorStop(0.55, 'rgba(72,122,54,.95)');
+          gv.addColorStop(1, 'rgba(34,68,30,.92)');
+          c.beginPath();
+          c.ellipse(lx, ly, rr, rr * (1.6 + hash(i * 4.4 + seed) * 1.6), 0, 0, U.TAU);
           c.fillStyle = gv;
           c.fill();
-          // 叶簇高光
+        }
+
+        // 山顶灌木：沿顶部轮廓一串小团
+        for (let i = 0; i < 9; i++) {
+          const f = 0.18 + hash(i * 2.3 + seed) * 0.64;
+          const [ox, oy] = prof(f);
+          const bx2 = base.x + ox * pw * 0.92;
+          const by2 = base.y - ph * oy * 0.99 - 1;
+          const br = pw * (0.06 + hash(i * 6.3 + seed) * 0.055);
           c.beginPath();
-          c.ellipse(lx - rr * 0.25, ly - rr * 1.05, rr * 0.45, rr * 0.85, 0, 0, U.TAU);
-          c.fillStyle = 'rgba(158,206,108,.42)';
+          c.arc(bx2, by2, br, 0, U.TAU);
+          c.fillStyle = i % 3 === 0 ? 'rgba(96,142,66,.96)' : i % 3 === 1 ? 'rgba(70,110,52,.96)' : 'rgba(52,92,44,.96)';
           c.fill();
         }
         c.restore();
 
-        // 顶部植被：贴着峰顶的一小簇
-        const topY = base.y - ph * 0.97;
-        for (let i = 0; i < 3; i++) {
-          const bx2 = base.x + (hash(i * 2.7 + pk.v * 50) - 0.5) * pw * 0.85;
-          const by2 = topY + hash(i * 4.1) * ph * 0.05;
-          const br = pw * (0.085 + hash(i * 6.3) * 0.06);
-          c.beginPath();
-          c.arc(bx2, by2, br, 0, U.TAU);
-          c.fillStyle = i % 2 ? 'rgba(64,102,50,.95)' : 'rgba(86,130,62,.95)';
-          c.fill();
-        }
+        // 轮廓描边
+        traceSil();
+        c.strokeStyle = 'rgba(52,44,32,.55)';
+        c.lineWidth = 1.1;
+        c.stroke();
       }
-
 
       /* ---------- 地表细节：小路 / 水塘 ---------- */
       // 水塘
@@ -721,6 +778,15 @@
       c.fill();
 
       /* ---------- 标签 ---------- */
+      /* ---- 暗角：把视线收回地块 ---- */
+      {
+        const vg = c.createRadialGradient(w * 0.5, h * 0.46, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, 'rgba(0,0,0,.36)');
+        c.fillStyle = vg;
+        c.fillRect(0, 0, w, h);
+      }
+
       /* ---- 雨滴：降雨时画在画面上方 ---- */
       if (raining) {
         c.save();
