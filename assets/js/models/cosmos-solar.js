@@ -1,4 +1,4 @@
-﻿/* =========================================================
+/* =========================================================
    模型 01 · 太阳系与天体系统
    ========================================================= */
 (function (G) {
@@ -78,13 +78,14 @@
     const { box, shell } = U.stageShell(root, {
       accent,
       hint: '拖动旋转视角 · 双指/滑块缩放',
-      dragHint: '拖动旋转视角 · 双击重置',
+      dragHint: window.innerWidth > 780 ? '拖动旋转视角 · 双击重置' : '',
       hintRight: '天体大小为示意 · 距离可切换'
     });
 
-    let rot = -0.42;        // 视角旋转
-    let tilt = 0.62;        // 视角俯仰（弧度，0=俯视）
-    let zoom = 1.15;
+    const INITIAL_VIEW = { rot: -0.42, tilt: 0.62, zoom: 1.15 };
+    let rot = INITIAL_VIEW.rot;        // 视角旋转
+    let tilt = INITIAL_VIEW.tilt;      // 视角俯仰（弧度，0=俯视）
+    let zoom = INITIAL_VIEW.zoom;
     let speed = 1;          // 时间倍速
     let showOrbit = true;
     let showLabel = true;
@@ -93,23 +94,25 @@
     let elapsed = 0;        // 模拟时间（年）
     let selected = 2;
 
-    /* ---- 布局：阳光在中心 ---- */
-    const AU_LOG_BASE = 46; // 对数映射系数
-
-    // 紧凑模式：每颗行星的轨道半径（相对 R），保证相邻间距 > 两者半径之和
-    const ORBIT_STOPS = {
-      0.387: 0.255, 0.723: 0.295, 1.0: 0.335, 1.524: 0.38,
-      5.203: 0.55, 9.537: 0.72, 19.19: 0.865, 30.07: 1.0
+    /* ---- 布局：太阳在中心 ---- */
+    // 紧凑模式：真正按 log(1+a/a水星) 压缩，保持单调且内行星不被太阳光晕吞没。
+    // 真实距离模式：直接按轨道半长轴 a 线性映射（海王星 = R），不额外加偏移。
+    const A_INNER = PLANETS[0].a;
+    const A_OUTER = PLANETS[PLANETS.length - 1].a;
+    const LOG_DEN = Math.log1p(A_OUTER / A_INNER);
+    const orbitRadius = (a, R, real = false) => {
+      if (real) return R * (a / A_OUTER);
+      return R * Math.log1p(a / A_INNER) / LOG_DEN;
     };
-    // 距离比例：0 = 紧凑（定点分布）  1 = 真实（线性比例）
-    const orbitRadius = (a, R, mode = 0) => {
-      if (mode >= 1) {
-        return R * (0.17 + 0.83 * (a / 30.07));
-      }
-      const f = ORBIT_STOPS[a];
-      if (f != null) return R * f;
-      const t = Math.sqrt(a / 30.07);
-      return R * (0.18 + 0.82 * t);
+    // 窄屏把轨道整体上移并略缩小，左上预览与底部信息卡各有独立空间。
+    const layoutFor = (w, h) => {
+      const compact = w < 560;
+      return {
+        compact,
+        R: Math.min(w, h) * (compact ? 0.30 : 0.345),
+        cx: w * 0.5,
+        cy: h * (compact ? 0.395 : 0.5)
+      };
     };
 
     const project = (x, y, z, w, h, cam) => {
@@ -121,16 +124,19 @@
       const fov = Math.min(w, h) * 0.95 * zoom;
       const persp = fov / (fov + depth * 0.9);
       return {
-        x: w / 2 + cx * persp,
-        y: h / 2 + sy * persp,
+        x: (cam.cx ?? w / 2) + cx * persp,
+        y: (cam.cy ?? h / 2) + sy * persp,
         depth,
         scale: persp
       };
     };
 
     /* ---- 绘制 ---- */
+    let lastT = null;
     const draw = (c, w, h, t) => {
-      const dt = 1 / 60;
+      // stage 传入的是秒；用真实经过时间，避免倍速随 60/120/144Hz 刷新率漂移。
+      const dt = lastT == null ? 0 : Math.min(0.25, Math.max(0, t - lastT));
+      lastT = t;
       elapsed += dt * speed * 0.12;
 
       c.clearRect(0, 0, w, h);
@@ -154,8 +160,9 @@
       }
       c.globalAlpha = 1;
 
-      const R = Math.min(w, h) * 0.345;
-      const camBase = { w, h };
+      const layout = layoutFor(w, h);
+      const R = layout.R;
+      const camBase = { w, h, cx: layout.cx, cy: layout.cy };
 
       // 计算所有行星位置
       const pos = PLANETS.map((p, i) => {
@@ -275,10 +282,8 @@
             if (lbox.x < b.x + b.w && lbox.x + lbox.w > b.x &&
                 lbox.y < b.y + b.h && lbox.y + lbox.h > b.y) { clash = true; break; }
           }
-          if (clash) {
-            placedLabels.push({ x: 0, y: 0, w: 0, h: 0, skipped: true });
-            return;
-          }
+          // 只跳过这一颗行星的标签，绝不中断整帧绘制。
+          if (clash) continue;
           placedLabels.push(lbox);
           c.save();
           c.globalAlpha = 0.95;
@@ -291,9 +296,10 @@
       }
 
       // 选中行星放大预览（左上角）
-      {
+      if (!layout.compact) {
         const pv = PLANETS[selected];
-        const px0 = 74, py0 = 92, pr0 = 38;
+        const compact = layout.compact;
+        const px0 = compact ? 40 : 74, py0 = compact ? 64 : 92, pr0 = compact ? 22 : 38;
         // 底光
         const halo = c.createRadialGradient(px0, py0, pr0 * 0.8, px0, py0, pr0 * 2.1);
         halo.addColorStop(0, U.rgba(pv.color, 0.28));
@@ -302,10 +308,10 @@
         c.beginPath(); c.arc(px0, py0, pr0 * 2.1, 0, U.TAU); c.fill();
 
         drawTexturedBall(c, px0, py0, pr0, ATLAS_INDEX[selected], elapsed * 0.14, -0.55, -0.55, pv.color);
-        U.text(c, pv.name, px0, py0 + pr0 + 18, {
-          size: 12, align: 'center', color: '#fff', weight: 700, shadow: 6
+        U.text(c, pv.name, px0, py0 + pr0 + (compact ? 15 : 18), {
+          size: compact ? 11.5 : 12, align: 'center', color: '#fff', weight: 700, shadow: 6
         });
-        U.text(c, pv.en, px0, py0 + pr0 + 33, {
+        U.text(c, pv.en, px0, py0 + pr0 + (compact ? 28 : 33), {
           size: 9, align: 'center', color: 'rgba(160,185,220,.8)'
         });
       }
@@ -313,10 +319,12 @@
       // 右上角：视角与缩放
       {
         const deg = Math.round(Math.abs(tilt) * 180 / Math.PI);
-        const txt = `视角 ${deg}° · ${Math.round(zoom * 100)}% · ${distReal ? '真实距离' : '紧凑'}`;
+        const txt = `视角 ${deg}° · ${Math.round(zoom * 100)}% · ${distReal ? '真实线性' : '对数压缩'}`;
         const tw = 176;
+        const hudX = layout.compact ? 14 : w - tw - 16;
+        const hudY = layout.compact ? 6 : 44;
         c.save();
-        U.roundRect(c, w - tw - 16, 44, tw, 20, 6);
+        U.roundRect(c, hudX, hudY, tw, 20, 6);
         c.fillStyle = 'rgba(8,16,30,.72)';
         c.fill();
         c.strokeStyle = 'rgba(143,212,255,.28)';
@@ -324,11 +332,11 @@
         c.stroke();
         c.restore();
         if (distReal) {
-          U.text(c, '真实比例下内行星挤在太阳附近', w - 24, 72, {
+          U.text(c, '真实线性比例：内行星贴近太阳，可能被光晕遮挡', w - 24, 72, {
             size: 8.4, align: 'right', color: 'rgba(255,200,120,.75)'
           });
         }
-        U.text(c, txt, w - 24, 54, {
+        U.text(c, txt, hudX + tw - 8, hudY + 10, {
           size: 9.2, align: 'right', color: 'rgba(170,215,250,.9)',
           weight: 600, family: 'ui-monospace, monospace'
         });
@@ -336,23 +344,29 @@
 
       // 左下角信息
       const p = PLANETS[selected];
-      const padX = 16, padY = 16;
-      const bw = Math.min(228, w * 0.56);
+      const compact = layout.compact;
+      const padX = compact ? 14 : 16, padY = compact ? 12 : 16;
+      const infoH = compact ? 90 : 96;
+      const infoY = h - padY - infoH;
+      const bw = compact ? Math.min(240, w - 28) : Math.min(228, w * 0.56);
+      const bodyFS = compact ? 10.4 : 11;
       c.save();
-      U.roundRect(c, padX, h - padY - 96, bw, 96, 12);
+      U.roundRect(c, padX, infoY, bw, infoH, 12);
       c.fillStyle = 'rgba(10,17,34,.82)';
       c.fill();
       c.strokeStyle = U.rgba(p.color, 0.45);
       c.lineWidth = 1;
       c.stroke();
       c.restore();
-      U.text(c, p.name + '  ' + p.en, padX + 14, h - padY - 96 + 22, { size: 13.5, weight: 700, color: '#fff' });
-      U.text(c, `轨道半径 ${p.a} AU ｜ 公转 ${p.P < 1 ? (p.P * 365).toFixed(0) + ' 天' : p.P.toFixed(1) + ' 年'}`, padX + 14, h - padY - 96 + 44, { size: 11, color: 'rgba(190,208,238,.78)' });
-      U.text(c, `赤道半径 ${p.r.toLocaleString()} km ｜ 平均温度 ${p.temp}`, padX + 14, h - padY - 96 + 63, { size: 11, color: 'rgba(190,208,238,.78)' });
-      U.text(c, p.note, padX + 14, h - padY - 96 + 82, { size: 10.5, color: U.rgba(p.color, 0.95), weight: 500 });
+      U.text(c, p.name + '  ' + p.en, padX + 14, infoY + 22, { size: compact ? 13 : 13.5, weight: 700, color: '#fff' });
+      U.text(c, `轨道半径 ${p.a} AU ｜ 公转 ${p.P < 1 ? (p.P * 365).toFixed(0) + ' 天' : p.P.toFixed(1) + ' 年'}`, padX + 14, infoY + 44, { size: bodyFS, color: 'rgba(190,208,238,.78)' });
+      U.text(c, `平均半径 ${p.r.toLocaleString()} km ｜ 平均温度 ${p.temp}`, padX + 14, infoY + 63, { size: bodyFS, color: 'rgba(190,208,238,.78)' });
+      U.text(c, p.note, padX + 14, infoY + 82, { size: compact ? 10.2 : 10.5, color: U.rgba(p.color, 0.95), weight: 500 });
 
       // 右上：年数
-      U.text(c, `模拟时间 ${elapsed.toFixed(2)} 年`, w - 18, 26, { size: 12, align: 'right', color: 'rgba(160,190,230,.75)', family: 'ui-monospace, monospace' });
+      U.text(c, `模拟时间 ${elapsed.toFixed(2)} 年`, compact ? w - 12 : w - 18, compact ? 16 : 26, {
+        size: compact ? 11 : 12, align: 'right', color: 'rgba(160,190,230,.75)', family: 'ui-monospace, monospace'
+      });
     };
 
     /* ---- 交互 ---- */
@@ -404,14 +418,15 @@
 
     const hitTest = (mx, my) => {
       const w = stage.width, h = stage.height;
-      const R = Math.min(w, h) * 0.345;
-      const camBase = { w, h };
+      const layout = layoutFor(w, h);
+      const R = layout.R;
+      const camBase = { w, h, cx: layout.cx, cy: layout.cy };
       for (let i = 0; i < PLANETS.length; i++) {
         const p = PLANETS[i];
         const ang = (elapsed / p.P) * U.TAU + i * 1.7;
         const r = orbitRadius(p.a, R, distReal ? 1 : 0);
         const q = project(Math.cos(ang) * r, Math.sin(ang) * r, 0, w, h, camBase);
-        const rr = Math.max(2.2, Math.pow(p.r / 6371, 0.38) * Math.min(w, h) * 0.0125 * q.scale);
+        const rr = Math.max(2.8, Math.pow(p.r / 6371, 0.32) * Math.min(w, h) * 0.0152 * q.scale);
         if (Math.hypot(mx - q.x, my - q.y) < Math.max(14, rr + 9)) return i;
       }
       return null;
@@ -427,6 +442,7 @@
       }
       e.preventDefault();
       zoom = U.clamp(zoom * (e.deltaY > 0 ? 0.92 : 1.08), 0.45, 4.0);
+      sZoomRef && sZoomRef.set(zoom);
     }, { passive: false });
 
     /* ---- 控制区 ---- */
@@ -458,15 +474,18 @@
     });
     sZoomRef = sZoom;
 
+    const resetViewState = () => {
+      rot = INITIAL_VIEW.rot; tilt = INITIAL_VIEW.tilt; zoom = INITIAL_VIEW.zoom;
+      sZoom.set(zoom);
+    };
+    box.addEventListener('dblclick', (e) => { e.preventDefault(); resetViewState(); });
+
     const viewRow = U.el('div', 'ctrl');
     viewRow.append(U.el('div', 'ctrl-label', '<span>视角</span>'));
     const vrow = U.el('div', 'btn-row');
     const resetView = U.el('button', 'filter-btn', '⌖ 重置视角');
     resetView.type = 'button';
-    resetView.addEventListener('click', () => {
-      rot = U.rad(18); tilt = 0.62; zoom = 1.15;
-      sZoom.set(zoom);
-    });
+    resetView.addEventListener('click', resetViewState);
     const topView = U.el('button', 'filter-btn', '俯视');
     topView.type = 'button';
     topView.addEventListener('click', () => { tilt = 0.06; });
@@ -506,7 +525,7 @@
     shell.append(U.legend([
       { label: '行星轨道（对数压缩）', color: '#6c86b8' },
       { label: '当前选中', color: accent },
-      { label: '行星大小按半径 0.38 次方缩放', color: '#d9a066' }
+      { label: '行星大小按半径 0.32 次方缩放', color: '#d9a066' }
     ]));
 
     return {
@@ -517,10 +536,6 @@
     };
   };
 })(window.GEO);
-
-
-
-
 
 
 
