@@ -14,7 +14,8 @@
     const cum = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
     return cum[m - 1] + d;
   };
-  const declOf = (n) => 23.44 * Math.sin(D2R * (360 / 365) * (n - 81));   // 太阳赤纬 δ
+  // 太阳赤纬 δ：以春分(第80天)、秋分(第266天)为零点，夏至/冬至取到峰值
+  const declOf = (n) => 23.44 * Math.sin(Math.PI * (n - 80) / 186);
   const noonAlt = (lat, dec) => 90 - Math.abs(lat - dec);                 // 正午太阳高度
   const dayLen = (lat, dec) => {
     const c = -Math.tan(lat * D2R) * Math.tan(dec * D2R);
@@ -29,10 +30,12 @@
   };
   const hhmm = (h) => {
     if (!isFinite(h)) return '—';
-    const t = ((h % 24) + 24) % 24;
-    const hh = Math.floor(t);
-    const mm = Math.round((t - hh) * 60);
-    return String(hh === 24 ? 0 : hh).padStart(2, '0') + ':' + String(mm === 60 ? 0 : mm).padStart(2, '0');
+    // 先换算成整分钟再拆分，避免出现 11:60 或小时不进位
+    let total = Math.round((((h % 24) + 24) % 24) * 60);
+    total = ((total % 1440) + 1440) % 1440;
+    const hh = Math.floor(total / 60);
+    const mm = total % 60;
+    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
   };
 
   const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -69,7 +72,7 @@
         <div class="sun-ctrl">
           <label class="sun-label" for="sunLat">观测纬度</label>
           <div class="sun-row">
-            <input type="range" id="sunLat" min="-90" max="90" step="1" value="23" />
+            <input type="range" id="sunLat" min="-90" max="90" step="0.1" value="23" />
             <output class="sun-out" id="sunLatOut">23°N</output>
           </div>
           <div class="sun-quick" id="sunLatQuick">
@@ -328,7 +331,8 @@
         ro.span.textContent = '极夜（0 小时）';
         ro.rise.textContent = '—'; ro.set.textContent = '—';
       } else {
-        const hh = Math.floor(dl), mm = Math.round((dl - hh) * 60);
+        const totMin = Math.round(dl * 60);
+        const hh = Math.floor(totMin / 60), mm = totMin % 60;
         ro.span.textContent = `${hh} 小时 ${String(mm).padStart(2, '0')} 分`;
         ro.rise.textContent = hhmm(12 - dl / 2);
         ro.set.textContent = hhmm(12 + dl / 2);
