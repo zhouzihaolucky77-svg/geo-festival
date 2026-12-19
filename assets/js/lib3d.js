@@ -407,9 +407,16 @@
       try { opt.onReset?.(); } catch (e) {}
     };
 
+    if (!box.hasAttribute('tabindex')) box.tabIndex = 0;
+    const focusBox = () => { try { box.focus({ preventScroll: true }); } catch (err) { /* ignore */ } };
+    const onFocusIn = (e) => { if (e.target && e.target.tagName === 'CANVAS') focusBox(); };
+    box.addEventListener('pointerdown', focusBox);
+
     const onKey = (e) => {
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      // 只有焦点落在画布/舞台上才响应，否则把方向键留给页面滚动
+      if (!box.contains(document.activeElement)) return;
       let used = true;
       switch (e.key) {
         case 'ArrowLeft':  cam.yaw += 0.06; break;
@@ -425,12 +432,16 @@
     };
 
     window.addEventListener('keydown', onKey);
-    box.__camKeyCleanup = () => window.removeEventListener('keydown', onKey);
 
     const onDbl = (e) => { e.preventDefault(); reset(); };
     box.addEventListener('dblclick', onDbl);
-    const prev = box.__camKeyCleanup;
-    box.__camKeyCleanup = () => { window.removeEventListener('keydown', onKey); box.removeEventListener('dblclick', onDbl); };
+    box.__camKeyCleanup = () => {
+      window.removeEventListener('keydown', onKey);
+      box.removeEventListener('dblclick', onDbl);
+      box.removeEventListener('pointerdown', focusBox);
+      box.removeEventListener('focusin', onFocusIn);
+    };
+    box.addEventListener('focusin', onFocusIn);
     return box.__camKeyCleanup;
   };
 
