@@ -139,6 +139,10 @@ window.GEO = window.GEO || {};
   U.stage = function (host, draw, opts = {}) {
     const canvas = document.createElement('canvas');
     canvas.style.touchAction = 'none';
+    // 可访问性：画布可聚焦并被读屏识别，键盘用户也能操作 3D 视角
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', opts.label || '交互式地理模型（支持拖动、滚轮、方向键操作）');
     host.appendChild(canvas);
     const ctx = canvas.getContext('2d', { alpha: opts.alpha !== false });
     let w = 0, h = 0, dpr = 1;
@@ -202,6 +206,10 @@ window.GEO = window.GEO || {};
         cancelAnimationFrame(raf);
         ro.disconnect();
         listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+        // 清掉全局键盘/双击监听，避免离开模型后仍劫持方向键
+        if (typeof host.__camKeyCleanup === 'function') {
+          try { host.__camKeyCleanup(); } catch (err) { /* ignore */ }
+        }
         canvas.remove();
       }
     };
@@ -458,7 +466,9 @@ window.GEO = window.GEO || {};
   U.earthTilt = 23.44;
   /** 日序（1-365/366）→ 太阳直射点纬度（°） */
   U.declination = (doy) => {
-    return -23.44 * Math.cos((U.TAU / 365.24) * (doy + 10.2));
+    // 以春分(第80天)、秋分(第266天)严格为零点，夏至≈+23.44°、冬至≈-23.44°
+    // （原式在这两天给出 0.4°S / 0.9°S，与“二分日直射赤道”的课堂结论对不上）
+    return 23.44 * Math.sin(Math.PI * (doy - 80) / 186);
   };
   /** 纬度+日序 → 正午太阳高度角（°） */
   U.solarAltitude = (lat, doy) => {
@@ -513,6 +523,7 @@ window.GEO = window.GEO || {};
     const input = U.el('input');
     input.type = 'range';
     input.min = min; input.max = max; input.step = step; input.value = value;
+    if (label) input.setAttribute('aria-label', label);
     const hintEl = hint ? U.el('div', 'ctrl-hint', hint) : null;
 
     const sync = () => {
@@ -572,12 +583,18 @@ window.GEO = window.GEO || {};
     if (accent) el.style.setProperty('--accent', accent);
     if (label) el.append(U.el('div', 'ctrl-label', `<span>${label}</span>`));
     const seg = U.el('div', 'seg');
+    if (label) seg.setAttribute('role', 'group');
+    if (label) seg.setAttribute('aria-label', label);
+    const setOn = (i) => btns.forEach((x, k) => {
+      x.classList.toggle('on', k === i);
+      x.setAttribute('aria-pressed', String(k === i));
+    });
     const btns = options.map((o, i) => {
       const btn = U.el('button', i === value ? 'on' : '', o.label);
       btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(i === value));
       btn.addEventListener('click', () => {
-        btns.forEach((x) => x.classList.remove('on'));
-        btn.classList.add('on');
+        setOn(i);
         onChange?.(i, o.value);
       });
       seg.append(btn);
@@ -589,7 +606,7 @@ window.GEO = window.GEO || {};
     return {
       el,
       select(i) {
-        btns.forEach((x, k) => x.classList.toggle('on', k === i));
+        setOn(i);
       },
       get() { return btns.findIndex((b) => b.classList.contains('on')); }
     };
@@ -604,6 +621,7 @@ window.GEO = window.GEO || {};
     const sw = U.el('div', 'switch' + (value ? ' on' : ''));
     sw.setAttribute('role', 'switch');
     sw.setAttribute('aria-checked', String(value));
+    if (label) sw.setAttribute('aria-label', label);
     sw.tabIndex = 0;
     const flip = () => {
       const on = !sw.classList.contains('on');
