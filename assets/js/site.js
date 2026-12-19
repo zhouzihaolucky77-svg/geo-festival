@@ -365,7 +365,7 @@
         </p>
         <div class="cr-metrics">
           <div class="cr-metric"><b>0</b><span>运行时依赖</span></div>
-          <div class="cr-metric"><b>12</b><span>交互模型</span></div>
+          <div class="cr-metric"><b>${G.models.length}</b><span>交互模型</span></div>
           <div class="cr-metric"><b>3</b><span>外部素材来源</span></div>
           <div class="cr-metric"><b>100%</b><span>离线可用</span></div>
         </div>
@@ -556,7 +556,8 @@
         </p>
         <p>
           平台完全在浏览器中运行，<strong>不需要安装、不需要注册、不需要联网</strong>。
-          所有图形均由 Canvas 实时绘制，没有使用任何第三方库或外部图片，因此即使校园网络不稳定也能正常打开。
+          所有交互图形均由 Canvas 实时绘制，不依赖任何第三方库或在线接口；只有地球与行星表面用了开放许可的贴图（见下方「素材来源」），
+          并且已全部内置进离线包，因此即使校园网络不稳定也能正常打开。
         </p>
 
         <div class="info-grid">
@@ -601,10 +602,10 @@
         </p>
 
         <h2>目录结构</h2>
-        <p>整个平台只有三个层级，便于迁移与二次修改：</p>
+        <p>目录很浅，没有构建步骤，便于迁移与二次修改：</p>
         <ul>
           <li><code>index.html</code> — 唯一入口页面</li>
-          <li><code>assets/css/style.css</code> — 全部样式</li>
+          <li><code>assets/css/</code> — 全部样式（主样式、特效、组件分文件）</li>
           <li><code>assets/js/data.js</code> — 模型清单与文案（改动这里即可增删模型）</li>
           <li><code>assets/js/lib.js</code> — 公共工具：画布、数学、噪声、UI 组件</li>
           <li><code>assets/js/models/*.js</code> — 每个模型一个文件，彼此独立</li>
