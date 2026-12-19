@@ -117,7 +117,7 @@
     const { box, shell, hintEl } = U.stageShell(root, {
       accent,
       hint: compactLayout
-        ? '单指拖动旋转 · 点击圈层 · 用下方滑块调深度'
+        ? '单指拖动旋转 · 点击圈层 · 滑块/下方曲线调深度'
         : '拖动旋转 · Ctrl+滚轮缩放 · 点击圈层 · 拖动深度指针',
       dragHint: compactLayout ? '' : '拖动旋转 · 双击重置视角',
       hintRight: '3D 剖切 + 地震波'
@@ -136,6 +136,16 @@
     let showChart = true;
     let hits = [];
     let lastT = 0;
+    let stripWrap = null, stripCanvas = null, drawStrip = null;
+    if (compactLayout) {
+      stripWrap = U.el('div', '');
+      stripWrap.style.cssText = 'padding:10px 12px 12px;border-top:1px solid rgba(148,180,255,.14);background:rgba(8,13,26,.55);';
+      stripCanvas = document.createElement('canvas');
+      stripCanvas.style.cssText = 'display:block;width:100%;height:238px;border-radius:10px;touch-action:none;cursor:crosshair;';
+      stripCanvas.setAttribute('aria-label', '地震波速度随深度的变化：P 波与 S 波');
+      stripWrap.appendChild(stripCanvas);
+      box.insertAdjacentElement('afterend', stripWrap);
+    }
 
     /* ---- 圈层球面 ---- */
     const shellFaces = (L, segLon, segLat) => {
@@ -467,6 +477,7 @@
       U.text(c, `此刻探测深度 ${Math.round(probeDepth)} km`, 28, cardY + 90, {
         size: 9, color: U.rgba(accent, 0.9)
       });
+      if (compactLayout && showChart && drawStrip) drawStrip();
     };
 
     /* ---- 速度剖面图 ---- */
@@ -597,6 +608,158 @@
       });
     };
 
+    /* ---- 窄屏独立紧凑剖面（DOM 画布，位于主舞台画布与控件之间） ---- */
+    drawStrip = () => {
+      if (!stripCanvas) return;
+      const cw = Math.max(280, Math.round(stripCanvas.clientWidth || 332));
+      const ch = 238;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const bw = Math.round(cw * dpr), bh = Math.round(ch * dpr);
+      if (stripCanvas.width !== bw || stripCanvas.height !== bh) {
+        stripCanvas.width = bw;
+        stripCanvas.height = bh;
+      }
+      const c = stripCanvas.getContext('2d');
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, cw, ch);
+      const bg = c.createLinearGradient(0, 0, 0, ch);
+      bg.addColorStop(0, '#0a1426');
+      bg.addColorStop(1, '#060d1a');
+      c.fillStyle = bg;
+      c.fillRect(0, 0, cw, ch);
+
+      U.text(c, '地震波速度随深度的变化', 12, 17, { size: 11, weight: 700, color: '#e8f0ff' });
+      U.text(c, textbookMode ? '教材示意曲线' : 'PREM 参考模型', cw - 12, 17, {
+        size: 8.6, align: 'right', color: 'rgba(150,195,235,.86)', weight: 600
+      });
+
+      const plotX = 46, plotRight = cw - 12, plotW = plotRight - plotX;
+      const plotY = 36, plotBottom = ch - 62, plotH = plotBottom - plotY;
+      const dToY = (d) => plotY + (d / R_EARTH) * plotH;
+      const vToX = (v) => plotX + 2 + (v / 14) * (plotW - 2);
+
+      // 圈层色带
+      for (const L of LAYERS) {
+        c.fillStyle = U.rgba(L.color, selected === L.id ? 0.18 : 0.085);
+        c.fillRect(plotX, dToY(L.d0), plotW, dToY(L.d1) - dToY(L.d0));
+      }
+
+      // 深度轴：只标四个关键深度，保证窄屏不挤
+      c.save();
+      c.strokeStyle = 'rgba(148,180,255,.13)';
+      c.lineWidth = 1;
+      for (const d of [0, 2900, 5150, 6371]) {
+        const yy = dToY(d);
+        c.beginPath(); c.moveTo(plotX, yy); c.lineTo(plotRight, yy); c.stroke();
+        U.text(c, d === 0 ? '0' : (d === 6371 ? '6371 km' : String(d)), plotX - 5, yy, {
+          size: 8, align: 'right', color: 'rgba(150,178,220,.8)', family: 'ui-monospace, monospace'
+        });
+      }
+      for (const v of [0, 4, 8, 12]) {
+        const xx = vToX(v);
+        c.beginPath(); c.moveTo(xx, plotY); c.lineTo(xx, plotBottom); c.stroke();
+        U.text(c, String(v), xx, plotBottom + 12, {
+          size: 8, align: 'center', color: 'rgba(150,178,220,.8)', family: 'ui-monospace, monospace'
+        });
+      }
+      c.restore();
+      U.text(c, '速度 km/s', plotX + plotW / 2, plotBottom + 26, {
+        size: 8.2, align: 'center', color: 'rgba(150,178,220,.72)'
+      });
+
+      // 液态外核 S 波禁区
+      {
+        const yA = dToY(2900), yB = dToY(5150);
+        c.save();
+        c.fillStyle = 'rgba(255,90,90,.11)';
+        c.fillRect(plotX, yA, plotW, yB - yA);
+        c.strokeStyle = 'rgba(255,110,110,.38)';
+        c.setLineDash([3, 3]);
+        c.strokeRect(plotX, yA, plotW, yB - yA);
+        c.restore();
+        U.text(c, 'S 波无法通过', plotX + 22, (yA + yB) / 2 - 6, {
+          size: 8.2, color: 'rgba(255,160,160,.95)', weight: 600
+        });
+        U.text(c, '（液态外核）', plotX + 22, (yA + yB) / 2 + 7, {
+          size: 7.6, color: 'rgba(255,160,160,.7)'
+        });
+      }
+
+      // P / S 速度折线
+      const curve = (fn, color) => {
+        c.save();
+        c.strokeStyle = color;
+        c.lineWidth = 1.9;
+        c.lineJoin = 'round';
+        c.beginPath();
+        let first = true;
+        for (const d of CURVE_D) {
+          const xx = vToX(fn(d)), yy = dToY(d);
+          if (first) { c.moveTo(xx, yy); first = false; } else c.lineTo(xx, yy);
+        }
+        c.stroke();
+        c.restore();
+      };
+      curve(vpAt, '#5ab0ff');
+      curve(vsAt, '#ffb454');
+
+      // 当前深度指针与交点
+      const py = dToY(probeDepth);
+      c.save();
+      c.strokeStyle = 'rgba(255,255,255,.58)';
+      c.lineWidth = 1;
+      c.setLineDash([4, 4]);
+      c.beginPath(); c.moveTo(plotX, py); c.lineTo(plotRight, py); c.stroke();
+      c.restore();
+      U.dot(c, vToX(vpAt(probeDepth)), py, 3.2, '#5ab0ff');
+      U.dot(c, vToX(vsAt(probeDepth)), py, 3.2, '#ffb454');
+
+      // 图例与当前读数
+      const ly = ch - 22;
+      c.fillStyle = '#5ab0ff'; c.fillRect(12, ly - 4, 12, 3);
+      c.fillStyle = '#ffb454'; c.fillRect(62, ly - 4, 12, 3);
+      U.text(c, 'P 波', 29, ly, { size: 8.8, color: 'rgba(210,226,248,.95)', weight: 600 });
+      U.text(c, 'S 波', 79, ly, { size: 8.8, color: 'rgba(210,226,248,.95)', weight: 600 });
+      const sNow = vsAt(probeDepth);
+      const sRead = textbookMode && probeDepth >= 5150 ? 'S 未绘' : `S ${sNow.toFixed(1)}`;
+      U.text(c, `${Math.round(probeDepth)} km`, cw - 12, ly, {
+        size: 9.5, align: 'right', color: '#fff', weight: 700, family: 'ui-monospace, monospace'
+      });
+      U.text(c, '拖动曲线可调深度', 12, ly + 15, {
+        size: 8, color: 'rgba(145,170,210,.72)'
+      });
+      U.text(c, `P ${vpAt(probeDepth).toFixed(1)} · ${sRead}`, cw - 12, ly + 15, {
+        size: 8.4, align: 'right', color: 'rgba(190,210,240,.9)', family: 'ui-monospace, monospace'
+      });
+    };
+
+    if (stripCanvas) {
+      let stripDown = false;
+      const setDepthFromStrip = (e) => {
+        const rect = stripCanvas.getBoundingClientRect();
+        const y = (e.clientY - rect.top) * (238 / rect.height);
+        const plotY = 36, plotBottom = 238 - 62;
+        const d = U.clamp((y - plotY) / (plotBottom - plotY), 0, 1) * R_EARTH;
+        probeDepth = d;
+        sDepth.set(Math.round(d));
+        update();
+      };
+      stripCanvas.addEventListener('pointerdown', (e) => {
+        stripDown = true;
+        setDepthFromStrip(e);
+        try { stripCanvas.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+        e.preventDefault();
+      });
+      stripCanvas.addEventListener('pointermove', (e) => {
+        if (!stripDown) return;
+        setDepthFromStrip(e);
+        e.preventDefault();
+      });
+      const endStripDrag = () => { stripDown = false; };
+      stripCanvas.addEventListener('pointerup', endStripDrag);
+      stripCanvas.addEventListener('pointercancel', endStripDrag);
+    }
+
     /* ---- 交互 ---- */
     let dragging = false;
     const stage = U.stage(box, draw, {
@@ -665,17 +828,19 @@
     });
     const tgChart = U.toggle({
       label: '显示速度剖面', value: true, accent,
-      onChange: (v) => { showChart = v; }
+      onChange: (v) => {
+        showChart = v;
+        if (stripWrap) stripWrap.style.display = compactLayout && v ? 'block' : 'none';
+        if (compactLayout && v && drawStrip) drawStrip();
+      }
     });
     const tgTextbook = U.toggle({
       label: '教材示意曲线', value: false, accent,
-      onChange: (v) => { textbookMode = v; rebuildCurve(); }
+      onChange: (v) => {
+        textbookMode = v; rebuildCurve();
+        if (compactLayout && showChart && drawStrip) drawStrip();
+      }
     });
-    if (compactLayout) {
-      // 窄屏不绘制右侧速度剖面，对应开关不保留成无效果的控件。
-      tgChart.el.style.display = 'none';
-      tgTextbook.el.style.display = 'none';
-    }
     ctrls.append(layerSeg.el, sDepth.el, sCut.el, tgWave.el, tgSpin.el, tgChart.el, tgTextbook.el);
     shell.append(ctrls);
 
@@ -712,11 +877,10 @@
       '5150 km 处 P 波又跳回 11.0、S 波重新出现（莱曼面，内核是固态）。'));
     shell.append(U.el('div', 'model-note',
       compactLayout
-        ? '用上方“探测深度”滑块调节深度，观察温度、P 波、S 波如何随深度变化（手机窄屏不显示速度剖面图）。'
+        ? '拖动下方剖面曲线或调节“探测深度”滑块，观察温度、P 波、S 波如何随深度变化。'
         : '拖动右侧剖面图或在滑块上调节深度，观察温度、P 波、S 波如何随深度变化。'));
 
     if (hintEl) hintEl.textContent = '3D 剖切 · 地震波';
     return { destroy() { clearInterval(iv); stage.destroy(); } };
   };
 })(window.GEO);
-
