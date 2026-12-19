@@ -1,4 +1,4 @@
-﻿/* =========================================================
+/* =========================================================
    写实地球渲染器 v2
    ① 烘焙 2048×1024 地表贴图（真实海岸线 + 深浅海 + 植被/荒漠/冰盖）
    ② 烘焙云层贴图（含赤道辐合带与中纬风暴带，与气压带呼应）
@@ -260,6 +260,10 @@
     const dirA = new Float32Array(S * S);
     const lit = new Uint8Array(S * S);
     const valid = new Uint8Array(S * S);
+    // 相机空间法线：与 yaw 无关（球体对称），供传入世界坐标 sunDir 时逐像素点乘。
+    const nX = new Float32Array(S * S);
+    const nY = new Float32Array(S * S);
+    const nZ = new Float32Array(S * S);
 
     const eye = cam.eye;
     const eyeLen2 = eye.x * eye.x + eye.y * eye.y + eye.z * eye.z;
@@ -312,11 +316,15 @@
         const ncx = nx * cam.right.x + ny * cam.right.y + nz * cam.right.z;
         const ncy = nx * cam.up.x + ny * cam.up.y + nz * cam.up.z;
         const ncz = nx * cam.forward.x + ny * cam.forward.y + nz * cam.forward.z;
+        nX[idx] = ncx; nY[idx] = ncy; nZ[idx] = ncz;
         const d = Math.max(0, ncx * lightCam.x + ncy * lightCam.y + ncz * lightCam.z);
         lit[idx] = Math.round(U.clamp(0.28 + 0.86 * d, 0, 1.55) * 100);
       }
     }
-    const out = { S, u0, v0, latA, cuA, cvA, dirA, lit, valid };
+    const out = {
+      S, u0, v0, latA, cuA, cvA, dirA, lit, valid, nX, nY, nZ,
+      refYaw: cam.yaw, refRight: cam.right, refUp: cam.up, refForward: cam.forward
+    };
     lutCache.set(key, out);
     if (lutCache.size > 6) lutCache.delete(lutCache.keys().next().value);
     return out;
@@ -341,7 +349,11 @@
     }
     const out = bufImg.data;
 
-    const rot = (((cam.yaw / (Math.PI * 2)) % 1) + 1) % 1;
+    const sunDir = opt.sunDir ? T.norm(opt.sunDir) : null;
+    // 传入 sunDir 时，贴图与几何统一用当前 cam.yaw 的真实世界方向；
+    // 未传 sunDir 时保持原路径（其他模型的观感不变）。
+    const rotTurns = sunDir ? (lut.refYaw - cam.yaw) / (Math.PI * 2) : cam.yaw / (Math.PI * 2);
+    const rot = (((rotTurns % 1) + 1) % 1);
     const shiftU = Math.round(rot * TW);
     const shiftC = Math.round(rot * CW);
 
@@ -350,6 +362,19 @@
     const driftPix = (driftDeg / 360) * CW;
 
     const day = 1.62;
+    let sunCamX = 0, sunCamY = 0, sunCamZ = 0;
+    if (sunDir) {
+      // LUT 法线存于构建时的相机基；贴图相对 LUT 转动 (cam.yaw - refYaw)。
+      // 把太阳方向反向转回 LUT 几何经度，再投到构建相机基，点乘即与屏幕上的陆地和晨昏线对齐。
+      const theta = lut.refYaw - cam.yaw;
+      const ct = Math.cos(theta), st = Math.sin(theta);
+      const sx = sunDir.x * ct + sunDir.z * st;
+      const syy = sunDir.y;
+      const sz = -sunDir.x * st + sunDir.z * ct;
+      sunCamX = sx * lut.refRight.x + syy * lut.refRight.y + sz * lut.refRight.z;
+      sunCamY = sx * lut.refUp.x + syy * lut.refUp.y + sz * lut.refUp.z;
+      sunCamZ = sx * lut.refForward.x + syy * lut.refForward.y + sz * lut.refForward.z;
+    }
 
     for (let idx = 0, p = 0; idx < S * S; idx++, p += 4) {
       if (!lut.valid[idx]) { out[p + 3] = 0; continue; }
@@ -358,11 +383,27 @@
       if (ux < 0) ux += TW; else if (ux >= TW) ux -= TW;
       const ti = (lut.v0[idx] * TW + ux) * 4;
 
-      const L = lut.lit[idx] / 100;
+      let nd = 0, twilight = 0, L = 0;
+      if (sunDir) {
+        nd = lut.nX[idx] * sunCamX + lut.nY[idx] * sunCamY + lut.nZ[idx] * sunCamZ;
+        const daylight = Math.max(0, nd);
+        // 昼侧平滑增亮，夜侧保留很低的环境微光，地球轮廓仍可辨认。
+        L = 0.24 + 1.02 * Math.sqrt(daylight);
+        const band = Math.abs(nd);
+        if (band < 0.14) {
+          const t = 1 - band / 0.14;
+          twilight = t * t * (3 - 2 * t);                 // 晨昏线附近的柔和暖色散射带
+        }
+      } else {
+        L = lut.lit[idx] / 100;                           // 未传 sunDir：保持原有相机空间固定光向
+      }
       const k = U.smooth(U.clamp((L - 0.10) / 0.50, 0, 1));
-      const rK = U.lerp(0.56, day * L, k);
-      const gK = U.lerp(0.62, day * L, k);
-      const bK = U.lerp(0.78, day * L, k);
+      const nr = sunDir ? 0.22 : 0.56;
+      const ng = sunDir ? 0.27 : 0.62;
+      const nb = sunDir ? 0.40 : 0.78;
+      const rK = U.lerp(nr, day * L, k);
+      const gK = U.lerp(ng, day * L, k);
+      const bK = U.lerp(nb, day * L, k);
 
       let r = texData[ti] * rK;
       let g = texData[ti + 1] * gK;
@@ -377,10 +418,18 @@
         if (ca > 8) {
           const a = ca / 255;
           const cb = U.lerp(196, 255, k);
-          r += (cb - r) * a;
-          g += (cb - g) * a;
-          b += (Math.min(255, cb * 1.02) - b) * a;
+          const cloudLit = sunDir ? U.lerp(0.30, 1, k) : 1;
+          r += (cb * cloudLit - r) * a;
+          g += (cb * cloudLit - g) * a;
+          b += (Math.min(255, cb * 1.02) * cloudLit - b) * a;
         }
+      }
+
+      if (sunDir && twilight > 0) {
+        // 少量橙红色前向散射，只出现在昼夜交界，不改变昼半球主色。
+        r += 20 * twilight;
+        g += 9 * twilight;
+        b += 2 * twilight;
       }
 
       out[p] = r > 255 ? 255 : r;
@@ -431,11 +480,6 @@
   E.landPolygonsRaw = () => E._land || [];
   G.realGlobe = E;
 })(window.GEO);
-
-
-
-
-
 
 
 
