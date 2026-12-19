@@ -54,7 +54,7 @@
     { name: '秘鲁寒流', type: 'cold', path: [[282, -38], [280, -25], [275, -12], [268, -5]] },
     // 南半球高纬环流：南极绕极流 + 沿岸东风漂流
     { name: '西风漂流（南极绕极流）', type: 'cold', path: [[-180, -48], [-120, -50], [-60, -52], [0, -50], [60, -50], [120, -48], [180, -48]] },
-    { name: '南极沿岸流（东风漂流）', type: 'cold', path: [[-180, -70], [-120, -71], [-60, -69], [0, -70], [60, -70], [120, -70], [180, -70]] },
+    { name: '南极沿岸流（东风漂流）', type: 'cold', path: [[180, -70], [120, -70], [60, -70], [0, -70], [-60, -69], [-120, -71], [-180, -70]] },
 
     /* ---- 大西洋 ---- */
     { name: '大西洋北赤道暖流', type: 'warm', path: [[-20, 12], [-40, 10], [-58, 12]] },
@@ -62,14 +62,14 @@
     { name: '北大西洋暖流', type: 'warm', path: [[-62, 40], [-45, 48], [-20, 55], [2, 61]] },
     // 北大西洋副极地环流：拉布拉多寒流 + 东格陵兰寒流
     { name: '拉布拉多寒流', type: 'cold', path: [[-56, 62], [-53, 54], [-50, 47], [-55, 43]] },
-    { name: '东格陵兰寒流', type: 'cold', path: [[-8, 70], [-18, 74], [-28, 77]] },
+    { name: '东格陵兰寒流', type: 'cold', path: [[2, 78], [-6, 74], [-16, 70], [-26, 66]] },
     { name: '加那利寒流', type: 'cold', path: [[-12, 40], [-16, 30], [-20, 20], [-22, 13]] },
-    { name: '南赤道暖流（大西洋）', type: 'warm', path: [[-30, -3], [-14, -1], [2, -1]] },
+    { name: '南赤道暖流（大西洋）', type: 'warm', path: [[2, -1], [-14, -1], [-30, -3]] },
     { name: '巴西暖流', type: 'warm', path: [[-35, -10], [-40, -20], [-48, -30]] },
     { name: '本格拉寒流', type: 'cold', path: [[15, -30], [12, -20], [10, -10], [8, -2]] },
 
     /* ---- 印度洋 ---- */
-    { name: '南赤道暖流（印度洋）', type: 'warm', path: [[40, -10], [60, -8], [80, -6], [100, -8]] },
+    { name: '南赤道暖流（印度洋）', type: 'warm', path: [[100, -8], [80, -6], [60, -8], [40, -10]] },
     { name: '莫桑比克/厄加勒斯暖流', type: 'warm', path: [[42, -12], [40, -22], [35, -33]] },
     { name: '西澳大利亚寒流', type: 'cold', path: [[112, -34], [110, -25], [107, -15]] }
   ];
@@ -262,51 +262,55 @@
           c.restore();
         }
 
-        // 标签：沿法线抬离线条 + 半透明底片，不和箭头糊在一起
-        if (showLabels && wx === 0) {
+        // 标签：沿法线抬离线条 + 半透明底片；统一用屏幕坐标，跟随循环平移
+        if (showLabels) {
           const k = Math.floor(pts.length / 2);
           const mid = pts[k];
-          const pa = pts[Math.max(0, k - 1)];
-          const pb = pts[Math.min(pts.length - 1, k + 1)];
-          let nx = -(pb.y - pa.y), ny = (pb.x - pa.x);
-          const LL = Math.hypot(nx, ny) || 1;
-          nx /= LL; ny /= LL;
-          if (ny > 0) { nx = -nx; ny = -ny; }        // 统一往上方偏
-          const OFF = 16;
-          const fs = isSel ? 10.5 : 9;
-          const twd = cur.name.length * fs + 12;
-          // 撞了不丢，换四个候选位置再试；全撞才放弃
-          const cand = [
-            [nx * OFF, ny * OFF],
-            [nx * OFF, ny * OFF + 21],
-            [nx * OFF * 1.9, ny * OFF - 15],
-            [-nx * OFF * 0.8, ny * OFF + 36]
-          ];
-          let lx2 = null, ly2 = null, box = null;
-          for (const [dx, dy] of cand) {
-            const tx = U.clamp(mid.x + dx, 84, w - 84);
-            const ty = mid.y + dy;
-            const b = { x0: tx - twd / 2, x1: tx + twd / 2, y0: ty - 9.5, y1: ty + 9.5 };
-            const hit = labelBoxes.some((q) =>
-              b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0);
-            if (!hit) { lx2 = tx; ly2 = ty; box = b; break; }
-          }
-          if (lx2 !== null || isSel || isHov) {
-            if (lx2 === null) {
-              lx2 = U.clamp(mid.x + nx * OFF, 84, w - 84);
-              ly2 = mid.y + ny * OFF;
-              box = { x0: lx2 - twd / 2, x1: lx2 + twd / 2, y0: ly2 - 9.5, y1: ly2 + 9.5 };
+          const midSX = mid.x + wx;                 // 该副本在屏幕上的位置
+          if (midSX > 46 && midSX < w - 46) {
+            const pa = pts[Math.max(0, k - 1)];
+            const pb = pts[Math.min(pts.length - 1, k + 1)];
+            let nx = -(pb.y - pa.y), ny = (pb.x - pa.x);
+            const LL = Math.hypot(nx, ny) || 1;
+            nx /= LL; ny /= LL;
+            if (ny > 0) { nx = -nx; ny = -ny; }        // 统一往上方偏
+            const OFF = 16;
+            const fs = isSel ? 10.5 : 9;
+            const twd = cur.name.length * fs + 12;
+            // 撞了不丢，换四个候选位置再试；全撞才放弃
+            const cand = [
+              [nx * OFF, ny * OFF],
+              [nx * OFF, ny * OFF + 21],
+              [nx * OFF * 1.9, ny * OFF - 15],
+              [-nx * OFF * 0.8, ny * OFF + 36]
+            ];
+            let sx2 = null, sy2 = null, box = null;
+            for (const [dx, dy] of cand) {
+              const txS = U.clamp(midSX + dx, 84, w - 84);
+              const ty = mid.y + dy;
+              const b = { x0: txS - twd / 2, x1: txS + twd / 2, y0: ty - 9.5, y1: ty + 9.5 };
+              const hit = labelBoxes.some((q) =>
+                b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0);
+              if (!hit) { sx2 = txS; sy2 = ty; box = b; break; }
             }
-            labelBoxes.push(box);
-            c.save();
-            U.roundRect(c, box.x0, box.y0, twd, 19, 5);
-            c.fillStyle = isSel ? 'rgba(8,20,38,.82)' : 'rgba(6,13,26,.58)';
-            c.fill();
-            c.restore();
-            U.text(c, cur.name, lx2, ly2 + 0.5, {
-              size: fs, align: 'center', weight: isSel ? 700 : 600,
-              color: U.rgba(base, isSel ? 1 : isHov ? 1 : 0.95)
-            });
+            if (sx2 !== null || isSel || isHov) {
+              if (sx2 === null) {
+                sx2 = U.clamp(midSX + nx * OFF, 84, w - 84);
+                sy2 = mid.y + ny * OFF;
+                box = { x0: sx2 - twd / 2, x1: sx2 + twd / 2, y0: sy2 - 9.5, y1: sy2 + 9.5 };
+              }
+              labelBoxes.push(box);
+              const lx2 = sx2 - wx;                 // 转回当前平移坐标系
+              c.save();
+              U.roundRect(c, box.x0 - wx, box.y0, twd, 19, 5);
+              c.fillStyle = isSel ? 'rgba(8,20,38,.82)' : 'rgba(6,13,26,.58)';
+              c.fill();
+              c.restore();
+              U.text(c, cur.name, lx2, sy2 + 0.5, {
+                size: fs, align: 'center', weight: isSel ? 700 : 600,
+                color: U.rgba(base, isSel ? 1 : isHov ? 1 : 0.95)
+              });
+            }
           }
         }
       }
@@ -348,7 +352,7 @@
 
       // 顶部标题
       U.text(c, '世界主要洋流（简化）', 16, 20, { size: 11.5, weight: 700, color: '#dbe9ff' });
-      U.text(c, '洋流规律：中低纬大洋环流呈「北顺南逆」，中高纬呈「逆时针」', 16, 37, {
+      U.text(c, '洋流规律：中低纬大洋环流「北顺南逆」；北半球中高纬呈逆时针；南半球中高纬为西风漂流', 16, 37, {
         size: 9.4, color: 'rgba(150,172,210,.7)'
       });
 
@@ -363,13 +367,16 @@
       let best = -1, bestD = 22;
       for (let ci = 0; ci < CURRENTS.length; ci++) {
         const cur = CURRENTS[ci];
-        const pts = cur.path.map(([lon, lat]) => {
-          const p = P(lon, lat, mapW, mapH, panFrac * mapW);
-          return { x: p.x, y: oy + p.y };
-        });
-        for (let i = 0; i < pts.length - 1; i++) {
-          const seg = distToSeg(mx, my, pts[i], pts[i + 1]);
-          if (seg.d < bestD) { bestD = seg.d; best = ci; }
+        // 世界地图横向循环三份，命中也必须把三份副本都算上
+        for (const wx of [-mapW, 0, mapW]) {
+          const pts = cur.path.map(([lon, lat]) => {
+            const p = P(lon, lat, mapW, mapH, panFrac * mapW);
+            return { x: p.x + wx, y: oy + p.y };
+          });
+          for (let i = 0; i < pts.length - 1; i++) {
+            const seg = distToSeg(mx, my, pts[i], pts[i + 1]);
+            if (seg.d < bestD) { bestD = seg.d; best = ci; }
+          }
         }
       }
       return best;
@@ -434,7 +441,7 @@
       ro.set('warm', CURRENTS.filter((c) => c.type === 'warm').length + ' 条');
       ro.set('cold', CURRENTS.filter((c) => c.type === 'cold').length + ' 条');
       ro.set('sel', selected >= 0 ? CURRENTS[selected].name : '点击洋流选择');
-      ro.set('rule', '中低纬北顺南逆');
+      ro.set('rule', '中低纬北顺南逆 · 北中高纬逆时针');
     };
     update();
     const iv = setInterval(update, 400);
