@@ -462,7 +462,8 @@
       }
 
       // 直射点纬度
-      U.text(c, `直射点 ${dec >= 0 ? 'N' : 'S'}${Math.abs(dec).toFixed(1)}°`,
+      const declLabel = Math.abs(dec) < 0.05 ? '0.0°（赤道）' : `${Math.abs(dec).toFixed(1)}° ${dec > 0 ? 'N' : 'S'}`;
+      U.text(c, `直射点 ${declLabel}`,
         cx, cy + R + 17 * fs, {
           size: (compact ? 9.5 : 10.5), align: 'center',
           color: 'rgba(255,220,130,.9)', weight: 600
@@ -699,7 +700,7 @@
       const dl = U.dayLength(lat, doy);
       const kk = KEYS.find((k) => Math.abs(k.doy - doy) < 1.2);
       ro.set('date', U.doyToDate(doy) + (kk ? ' ' + kk.name : ''));
-      ro.set('decl', `${Math.abs(dec).toFixed(1)}° ${dec >= 0 ? 'N' : 'S'}`);
+      ro.set('decl', Math.abs(dec) < 0.05 ? '0.0°（赤道）' : `${Math.abs(dec).toFixed(1)}° ${dec > 0 ? 'N' : 'S'}`);
       ro.set('alt', alt > 0 ? alt.toFixed(1) + '°' : '无（太阳未升起）');
       if (dl <= 0.01) ro.set('day', '极夜');
       else if (dl >= 23.99) ro.set('day', '极昼');
