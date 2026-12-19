@@ -8,13 +8,14 @@
   const T = G.td;
   const E = G.earth;
 
+  // rise = 上升所在纬度，sink = 下沉所在纬度（环流方向由这两者决定）
   const CELLS = [
-    { id: 'hadley-n', name: '低纬环流', sub: '信风带', lat0: 0, lat1: 30, color: '#4cc9f0', dir: 1 },
-    { id: 'ferrel-n', name: '中纬环流', sub: '西风带', lat0: 30, lat1: 60, color: '#b388ff', dir: -1 },
-    { id: 'polar-n', name: '高纬环流', sub: '极地东风带', lat0: 60, lat1: 90, color: '#9aa8bd', dir: 1 },
-    { id: 'hadley-s', name: '低纬环流', sub: '信风带', lat0: -30, lat1: 0, color: '#4cc9f0', dir: -1 },
-    { id: 'ferrel-s', name: '中纬环流', sub: '西风带', lat0: -60, lat1: -30, color: '#b388ff', dir: 1 },
-    { id: 'polar-s', name: '高纬环流', sub: '极地东风带', lat0: -90, lat1: -60, color: '#9aa8bd', dir: -1 }
+    { id: 'hadley-n', name: '低纬环流', sub: '信风带', lat0: 0, lat1: 30, color: '#4cc9f0', rise: 0, sink: 30 },
+    { id: 'ferrel-n', name: '中纬环流', sub: '西风带', lat0: 30, lat1: 60, color: '#b388ff', rise: 60, sink: 30 },
+    { id: 'polar-n', name: '高纬环流', sub: '极地东风带', lat0: 60, lat1: 90, color: '#9aa8bd', rise: 60, sink: 90 },
+    { id: 'hadley-s', name: '低纬环流', sub: '信风带', lat0: -30, lat1: 0, color: '#4cc9f0', rise: 0, sink: -30 },
+    { id: 'ferrel-s', name: '中纬环流', sub: '西风带', lat0: -60, lat1: -30, color: '#b388ff', rise: -60, sink: -30 },
+    { id: 'polar-s', name: '高纬环流', sub: '极地东风带', lat0: -90, lat1: -60, color: '#9aa8bd', rise: -60, sink: -90 }
   ];
 
   /* 七个气压带（含南北极地高压） */
@@ -125,8 +126,8 @@
 
       // 经纬网（只画正面）
       E.graticule3(c, cm, w, h, R * 1.002, { stepLat: 30, stepLon: 30, color: 'rgba(150,215,255,.10)' });
-      /* ---- 气压带 ---- */
-      for (const b of BELTS) {
+      /* ---- 气压带（自转模式才有七带六风） ---- */
+      if (rot) for (const b of BELTS) {
         const col = b.type === 'low' ? '#ff5f6d' : '#4da3ff';
         const lo = Math.max(-90, b.lat - b.half), hi = Math.min(90, b.lat + b.half);
         const faces = T.sphereFaces(R * 1.006, 60, 2, () => col, LIGHT, {
@@ -142,7 +143,7 @@
 
       /* ---- 3D 风带箭头 ---- */
       const overlay = [];
-      if (showWind) {
+      if (rot && showWind) {
         WINDS.forEach((wb, wi) => {
           const n = wide ? 10 : 6;
           for (let i = 0; i < n; i++) {
@@ -163,32 +164,25 @@
         });
       }
 
-      /* ---- 选中的环流圈：3D 大箭头 ---- */
-      const cell = CELLS.find((x) => x.id === selected);
-      if (cell) {
-        const baseLat = Math.abs(cell.lat0) < Math.abs(cell.lat1) ? cell.lat0 : cell.lat1;
-        const topLat = Math.abs(cell.lat0) < Math.abs(cell.lat1) ? cell.lat1 : cell.lat0;
+      /* ---- 环流圈：闭合回路（上升 → 高空回流 → 下沉 → 近地面回流） ---- */
+      const drawCellRing = (riseLat, sinkLat, col, hi, lw) => {
         const lon = spin + 18;
-
-        // 闭合环流圈：上升 → 高空回流 → 下沉 → 近地面回流，绕成一整圈
         const ring = [];
         const NSEG = 56;
-        const HI = 0.30;            // 高空高度（R 的倍数）
-        const LO = 0.014;           // 近地面高度
         for (let i = 0; i <= NSEG; i++) {
           const u = i / NSEG;
           let la, hh;
-          if (u < 0.25) {                 // ① 赤道侧上升
-            la = baseLat; hh = HI * (u / 0.25);
-          } else if (u < 0.5) {           // ② 高空回流
+          if (u < 0.25) {                                  // ① 上升侧
+            la = riseLat; hh = hi * (u / 0.25);
+          } else if (u < 0.5) {                            // ② 高空回流 上升侧 → 下沉侧
             const f = (u - 0.25) / 0.25;
-            la = baseLat + (topLat - baseLat) * f; hh = HI;
-          } else if (u < 0.75) {          // ③ 高纬侧下沉
+            la = riseLat + (sinkLat - riseLat) * f; hh = hi;
+          } else if (u < 0.75) {                           // ③ 下沉侧
             const f = (u - 0.5) / 0.25;
-            la = topLat; hh = HI * (1 - f);
-          } else {                         // ④ 近地面回流
+            la = sinkLat; hh = hi * (1 - f);
+          } else {                                          // ④ 近地面回流 下沉侧 → 上升侧
             const f = (u - 0.75) / 0.25;
-            la = topLat + (baseLat - topLat) * f; hh = LO;
+            la = sinkLat + (riseLat - sinkLat) * f; hh = 0.014;
           }
           ring.push(E.latLonToPoint(la, lon, R * 1.004 + R * hh));
         }
@@ -207,9 +201,9 @@
 
         c.save();
         c.lineJoin = 'round';
-        c.strokeStyle = U.rgba(cell.color, 0.85);
-        c.lineWidth = 2.7;
-        c.shadowColor = U.rgba(cell.color, 0.5);
+        c.strokeStyle = U.rgba(col, 0.85);
+        c.lineWidth = lw;
+        c.shadowColor = U.rgba(col, 0.5);
         c.shadowBlur = 10;
         for (const rr of screenRuns) {
           if (rr.length < 2) continue;
@@ -220,7 +214,7 @@
         }
         c.restore();
 
-        // 沿回路每四分之一处点一个箭头，方向就是环流方向
+        // 沿回路点四个方向箭头
         const marks = [0.10, 0.36, 0.60, 0.86];
         for (const u of marks) {
           const idx = Math.round(u * NSEG);
@@ -237,34 +231,43 @@
           c.beginPath();
           c.moveTo(7, 0); c.lineTo(-4.5, 4.2); c.lineTo(-4.5, -4.2);
           c.closePath();
-          c.fillStyle = U.rgba(U.mix(cell.color, '#ffffff', 0.35), 0.95);
+          c.fillStyle = U.rgba(U.mix(col, '#ffffff', 0.35), 0.95);
           c.fill();
           c.restore();
         }
+      };
 
-        // 气压标注：赤道侧低压、高纬侧高压
-        // 按纬度判定气压：赤道低压、副热带高压、副极地低压、极地高压
-        const pressAt = (lat) => {
-          const a = Math.abs(lat);
-          if (a < 8) return '低压';
-          if (Math.abs(a - 30) < 8) return '高压';
-          if (Math.abs(a - 60) < 8) return '低压';
-          return '高压';
-        };
-        const tagLL = [
-          { lat: baseLat, txt: pressAt(baseLat) },
-          { lat: topLat, txt: pressAt(topLat) }
-        ];
-        for (const tg of tagLL) {
-          const pp = E.latLonToPoint(tg.lat, lon, R * 1.30);
-          if (!isFront(pp, 0.02)) continue;
-          const qq = T.project(cm, pp, w, h);
-          if (!qq.on) continue;
-          U.text(c, tg.txt, qq.x, qq.y, {
-            size: 10, align: 'center', weight: 700,
-            color: tg.txt === '低压' ? '#ff8b8b' : '#7fb4ff'
-          });
+      const pressAt = (lat) => {
+        const a = Math.abs(lat);
+        if (a < 8) return '低压';
+        if (Math.abs(a - 30) < 8) return '高压';
+        if (Math.abs(a - 60) < 8) return '低压';
+        return '高压';
+      };
+      const pressColor = (txt) => txt === '低压' ? '#ff8b8b' : '#7fb4ff';
+      const drawPressTag = (lat, txt) => {
+        const pp = E.latLonToPoint(lat, spin + 18, R * 1.30);
+        if (!isFront(pp, 0.02)) return;
+        const qq = T.project(cm, pp, w, h);
+        if (!qq.on) return;
+        U.text(c, txt, qq.x, qq.y, { size: 10, align: 'center', weight: 700, color: pressColor(txt) });
+      };
+
+      const cell = rot ? CELLS.find((x) => x.id === selected) : null;
+      if (rot) {
+        if (cell) {
+          drawCellRing(cell.rise, cell.sink, cell.color, 0.23, 2.7);
+          drawPressTag(cell.rise, pressAt(cell.rise));
+          drawPressTag(cell.sink, pressAt(cell.sink));
         }
+      } else {
+        // 不自转：没有地转偏向力 → 只形成南北两个单圈环流
+        // 赤道受热上升 → 高空流向极地 → 极地冷却下沉 → 近地面流回赤道
+        drawCellRing(0, 90, '#ff9f6b', 0.17, 2.7);
+        drawCellRing(0, -90, '#ff9f6b', 0.17, 2.7);
+        drawPressTag(0, '低压');
+        drawPressTag(90, '高压');
+        drawPressTag(-90, '高压');
       }
 
       // 统一排序绘制（近处遮挡远处）
@@ -272,7 +275,7 @@
       T.drawFaces(c, cm, w, h, twoSided);
 
       /* ---- 七个气压带 / 六个风带 同时标注（避开重叠，仿教材示意图） ---- */
-      if (wide) {
+      if (wide && rot) {
         const cc = T.project(cm, T.v3(0, 0, 0), w, h);
         // 取「正对镜头的经线 +90°」那一点：它在球体边缘，与球心距离就是屏幕半径
         const pe = T.project(cm, E.latLonToPoint(0, spin + 90, R), w, h);
@@ -303,18 +306,19 @@
             const la = Math.max(-89, Math.min(89, it[keyLat]));
             return Object.assign({}, it, { y: ringY(la) });
           }).sort((a, b) => a.y - b.y);
-          const GAP = 28;
-          for (let i = 0; i < items.length; i++) {
-            const minY = i === 0 ? topLimit : items[i - 1].y + GAP;
-            items[i].y = Math.max(items[i].y, minY);
-          }
-          let over = items[items.length - 1].y - botLimit;
-          if (over > 0) {
-            for (let i = items.length - 1; i >= 0; i--) {
-              items[i].y -= over;
-              const maxY = i === items.length - 1 ? botLimit : items[i + 1].y - GAP;
-              items[i].y = Math.min(items[i].y, maxY);
+          const n = items.length;
+          // 可用高度不足时自动压缩间距，保证首尾都落在安全区内
+          const GAP = Math.min(28, (botLimit - topLimit) / Math.max(1, n - 1));
+          const pushDown = () => {
+            for (let i = 0; i < n; i++) {
+              items[i].y = Math.max(items[i].y, i === 0 ? topLimit : items[i - 1].y + GAP);
             }
+          };
+          pushDown();
+          const over = items[n - 1].y - botLimit;
+          if (over > 0) {
+            for (let i = 0; i < n; i++) items[i].y -= over;
+            pushDown();
           }
           return items;
         };
@@ -361,7 +365,7 @@
 
       /* ---- 命中区 ---- */
       hits = [];
-      for (const cl of CELLS) {
+      if (rot) for (const cl of CELLS) {
         const midLat = (cl.lat0 + cl.lat1) / 2;
         const p = E.latLonToPoint(midLat, spin + 55, R * 1.02);
         if (!isFront(p, 0.15)) continue;
@@ -373,10 +377,24 @@
       U.text(c, rot ? '3D 三圈环流' : '单圈环流（不自转）', 16, 22, {
         size: 12.5, weight: 700, color: '#dbe9ff'
       });
-      U.text(c, '气压带 · 风带 · 环流圈 在球面上闭合', 16, 40, {
+      U.text(c, rot ? '气压带 · 风带 · 环流圈 在球面上闭合' : '假设不自转：赤道受热上升 → 高空流向极地 → 极地冷却下沉 → 近地面流回赤道', 16, 40, {
         size: 9.6, color: 'rgba(150,172,210,.8)'
       });
 
+      if (!rot) {
+        const bw = Math.min(300, w - 32);
+        c.save();
+        U.roundRect(c, 14, h - 76, bw, 60, 10);
+        c.fillStyle = 'rgba(6,14,26,.88)';
+        c.fill();
+        c.strokeStyle = 'rgba(255,159,107,.5)';
+        c.lineWidth = 1;
+        c.stroke();
+        c.restore();
+        U.text(c, '单圈环流 · 不自转假设', 28, h - 56, { size: 12, weight: 700, color: '#ff9f6b' });
+        U.text(c, '没有地转偏向力，就不存在七个气压带和六个风带', 28, h - 39, { size: 9.2, color: 'rgba(180,200,232,.8)' });
+        U.text(c, '打开「地球自转」看真实的三圈环流', 28, h - 24, { size: 8.5, color: 'rgba(140,168,210,.6)' });
+      }
       if (cell) {
         const bw = Math.min(236, w - 32);
         c.save();
