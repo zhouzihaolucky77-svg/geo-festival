@@ -26,16 +26,17 @@
       color: '#8b9dff', from: 0, to: 1,
       summary: '臭氧层所在地，气流平稳，适合高空飞行',
       facts: ['气温随高度增加而升高（臭氧吸收紫外线）', '大气以水平运动为主，气流平稳', '22–27 km 处臭氧浓度最大，形成臭氧层', '水汽和杂质极少，很少出现云雨'],
-      use: '大型客机巡航高度（约 10–12 km 顶部）'
+      use: '大型客机多在约 10–12 km 的对流层顶附近/平流层下部巡航'
     },
     {
       id: 'meso', name: '中间层', en: 'Mesosphere', h0: 50, h1: 85,
       color: '#b48bff', from: 0, to: 1,
-      summary: '气温再次随高度降低，空气最稀薄的一层',
+      summary: '气温再次随高度降低，空气已很稀薄（热层更稀薄）',
       facts: ['气温随高度增加而降低', '空气稀薄，对流运动强烈', '顶部（约 85 km）是大气温度最低处，约 -90 ℃', '流星体大多在这一层燃烧殆尽'],
       use: '流星、夜光云'
     },
     {
+      // 热层从 85 km 向上延伸很远；h1=100 只表示本图显示到 100 km。
       id: 'thermo', name: '热层（暖层）', en: 'Thermosphere', h0: 85, h1: 100,
       color: '#ff9a5c', from: 0, to: 1,
       summary: '吸收紫外线与 X 射线，温度极高，电离层在其中',
@@ -72,6 +73,9 @@
     };
     const layerAt = (h) => LAYERS.find((L) => h >= L.h0 && h < L.h1) || LAYERS[LAYERS.length - 1];
 
+    // 把热层边界写准：85 km 以上是热层，本图只截取到 100 km。
+    const rangeLabel = (L) => L.id === 'thermo' ? '85 km 以上（图示至 100 km）' : `${L.h0}–${L.h1} km`;
+
     // 气压/密度（指数衰减，示意）
     const pressAt = (h) => 1013 * Math.exp(-h / 8.0);
     const densAt = (h) => 1.225 * Math.exp(-h / 8.5);
@@ -103,9 +107,11 @@
         c.fillRect(0, h * 0.72, w, h * 0.28);
       }
 
-      const padL = w > 700 ? 66 : 52;
-      const padR = w > 700 ? Math.min(300, w * 0.30) : 14;
-      const padT = 34, padB = 46;
+      const wide = w > 700;
+      const padL = wide ? 66 : 52;
+      // 宽屏给高度气泡和右栏之间留出独立空隙；窄屏在右侧预留气泡槽。
+      const padR = wide ? Math.min(390, Math.max(310, w * 0.35)) : 64;
+      const padT = 34, padB = wide ? 46 : 88;
       const plotW = w - padL - padR;
       const plotH = h - padT - padB;
 
@@ -126,13 +132,20 @@
         c.fillRect(padL, y0, plotW, y1 - y0);
         c.restore();
 
-        // 层名
-        U.text(c, L.name, padL + 10, y0 + 14, {
+        // 层名：窄屏给曲线与文字留出间距，热层的范围放同一行右侧。
+        const shift = !wide && L.id === 'meso' ? 10 : 0;
+        U.text(c, L.name, padL + 10, y0 + 14 + shift, {
           size: 11.5, weight: isSel ? 700 : 600,
           color: isSel ? '#fff' : U.rgba(L.color, 0.95)
         });
-        const hgt = (L.h1 - L.h0).toFixed(0);
-        U.text(c, `${L.h0}–${L.h1} km`, padL + 10, y0 + 29, { size: 9.2, color: 'rgba(150,172,210,.68)' });
+        const sub = L.id === 'thermo' ? '85 km 以上' : `${L.h0}–${L.h1} km`;
+        if (L.id === 'thermo') {
+          U.text(c, sub, padL + plotW - 8, y0 + 14, {
+            size: 9.2, align: 'right', color: 'rgba(160,182,220,.82)'
+          });
+        } else {
+          U.text(c, sub, padL + 10, y0 + 29 + shift, { size: 9.2, color: 'rgba(160,182,220,.78)' });
+        }
 
         // 分隔线
         if (L.h1 < 100) U.line(c, padL, yOf(L.h1), padL + plotW, yOf(L.h1), 'rgba(140,170,220,.2)', 1, [4, 4]);
@@ -175,7 +188,7 @@
       c.stroke();
       c.restore();
 
-      // 逆温段标注
+      // 平流层/对流层温度趋势标注
       U.text(c, '气温随高度升高 → 平流层', xOf(-30) - 6, yOf(30), {
         size: 9, align: 'right', color: 'rgba(160,180,255,.75)'
       });
@@ -199,29 +212,50 @@
       U.line(c, padL, cyy, padL + plotW, cyy, U.rgba(accent, 0.55), 1.2, [5, 4]);
       // 交点
       U.glowDot(c, cxx, cyy, 4.5, accent, 16);
-      // 高度气泡
-      const bubW = 54, bubX = padL + plotW + 8;
+      // 高度气泡：始终完整落在画布内，不压右栏信息卡
+      const bubW = wide ? 54 : 48;
+      const bubH = 22;
+      const bubX = wide ? padL + plotW + 6 : w - bubW - 4;
+      const bubY = U.clamp(cyy - bubH / 2, 4, h - bubH - 4);
       c.save();
-      U.roundRect(c, bubX, cyy - 11, bubW, 22, 7);
+      U.roundRect(c, bubX, bubY, bubW, bubH, 7);
       c.fillStyle = U.rgba(accent, 0.95);
       c.fill();
       c.restore();
-      U.text(c, alt.toFixed(1) + ' km', bubX + bubW / 2, cyy, {
-        size: 10.5, align: 'center', color: '#04121c', weight: 700
+      U.text(c, alt.toFixed(1) + ' km', bubX + bubW / 2, bubY + bubH / 2, {
+        size: wide ? 10.5 : 9.4, align: 'center', color: '#04121c', weight: 700
       });
 
       /* --- 右侧信息 --- */
       const L = LAYERS.find((x) => x.id === selected) || LAYERS[0];
-      if (w > 700) {
-        const cx0 = padL + plotW + 20;
+      if (wide) {
+        const cx0 = padL + plotW + 68;
         const cw = w - cx0 - 16;
         drawInfo(c, cx0, padT, cw, h - padT - 16, L);
       } else {
-        // 窄屏：底部一条
-        const y0 = h - 40;
-        U.text(c, `${L.name} ｜ ${L.h0}–${L.h1} km ｜ ${L.summary}`, 14, y0, {
-          size: 10.5, color: U.rgba(L.color, 0.95), weight: 600
-        });
+        // 窄屏：简介放在温度轴标题下方独立区域，自动换行且不碰刻度。
+        const summary = `${L.name}｜${rangeLabel(L)}｜${L.summary}`;
+        const maxW = w - 28;
+        const size = 9.8;
+        c.save();
+        c.font = `600 ${size}px "PingFang SC","Microsoft YaHei",system-ui,sans-serif`;
+        const lines = [];
+        let line = '';
+        for (const ch of summary) {
+          if (line && c.measureText(line + ch).width > maxW) {
+            lines.push(line);
+            line = ch;
+          } else {
+            line += ch;
+          }
+        }
+        if (line) lines.push(line);
+        c.restore();
+        let sy = h - 16 - (lines.length - 1) * 14;
+        for (const ln of lines) {
+          U.text(c, ln, 14, sy, { size, color: U.rgba(L.color, 0.98), weight: 600 });
+          sy += 14;
+        }
       }
 
       /* --- 顶部提示 --- */
@@ -229,8 +263,9 @@
     };
 
     const drawInfo = (c, x0, y0, cw, chh, L) => {
+      const panelH = Math.min(chh, 390);
       c.save();
-      U.roundRect(c, x0, y0, cw, Math.min(chh, 340), 13);
+      U.roundRect(c, x0, y0, cw, panelH, 13);
       c.fillStyle = 'rgba(12,20,40,.88)';
       c.fill();
       c.strokeStyle = U.rgba(L.color, 0.5);
@@ -251,36 +286,34 @@
       c.fillStyle = L.color;
       c.fill();
       c.restore();
-      U.text(c, `${L.h0} – ${L.h1} km`, x0 + 16, by0 + 20, { size: 10, color: 'rgba(170,192,230,.85)' });
+      U.text(c, rangeLabel(L), x0 + 16, by0 + 20, { size: 10, color: 'rgba(170,192,230,.85)' });
 
       const maxW = cw - 32;
       c.font = '11.2px "PingFang SC","Microsoft YaHei",system-ui,sans-serif';
       let yy = by0 + 40;
 
-      const wrap = (text, color, size = 11.2, weight = 400) => {
+      const wrap = (text, color, size = 11.2, weight = 400, indent = 0) => {
         c.font = `${weight} ${size}px "PingFang SC","Microsoft YaHei",system-ui,sans-serif`;
         let line = '';
         for (const ch of text) {
-          if (c.measureText(line + ch).width > maxW) {
-            U.text(c, line, x0 + 16, yy, { size, color, weight });
+          if (line && c.measureText(line + ch).width > maxW - indent) {
+            U.text(c, line, x0 + 16 + indent, yy, { size, color, weight });
             yy += size + 5;
             line = ch;
           } else line += ch;
         }
-        if (line) { U.text(c, line, x0 + 16, yy, { size, color, weight }); yy += size + 5; }
+        if (line) { U.text(c, line, x0 + 16 + indent, yy, { size, color, weight }); yy += size + 5; }
         yy += 4;
       };
 
-      U.text(c, L.summary, x0 + 16, yy, { size: 11.5, color: 'rgba(200,220,250,.95)', weight: 600 });
-      yy += 24;
+      wrap(L.summary, 'rgba(200,220,250,.95)', 11.5, 600);
+      yy += 3;
       for (const f of L.facts.slice(0, 3)) {
         U.text(c, '·', x0 + 16, yy, { size: 13, color: L.color, weight: 700 });
-        wrap(f, 'rgba(165,188,222,.9)', 10.8);
+        wrap(f, 'rgba(165,188,222,.9)', 10.8, 400, 12);
       }
-      if (yy < y0 + chh - 18) {
-        U.text(c, '典型：', x0 + 16, yy + 3, { size: 10, color: 'rgba(150,175,215,.8)' });
-        const tw = c.measureText('典型：').width;
-        U.text(c, L.use, x0 + 16 + tw + 2, yy + 3, { size: 10, color: U.rgba(L.color, 0.95) });
+      if (yy < y0 + panelH - 24) {
+        wrap('典型：' + L.use, U.rgba(L.color, 0.95), 10.2, 500);
       }
     };
 
@@ -362,7 +395,10 @@
     update();
     const iv = setInterval(update, 300);
 
-    shell.append(U.legend(LAYERS.map((L) => ({ label: `${L.name} ${L.h0}–${L.h1}km`, color: L.color }))));
+    shell.append(U.legend(LAYERS.map((L) => ({
+      label: L.id === 'thermo' ? `${L.name} 85km 以上（图示至100km）` : `${L.name} ${L.h0}–${L.h1}km`,
+      color: L.color
+    }))));
 
     shell.append(U.el('div', 'model-note',
       '记忆要点：对流层「气温随高度降低」→ 平流层「气温随高度升高」→ 中间层「再降低」→ 热层「急剧升高」。' +
