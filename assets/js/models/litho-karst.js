@@ -234,11 +234,20 @@
       c.restore();
 
       /* ---------- 溶洞：带纵深的空腔 ---------- */
+      // 演化阶段：早期只有裂隙渗水，随溶蚀推进才依次出现溶洞、地下河、天坑、钟乳石、石柱
+      const stageNow = stageOf(p);
+      const hasCave = p > 0.07;
+      const hasRiver = p > 0.26;
+      const hasSink = p > 0.22;
+      const hasStal = p > 0.38;
+      const hasPillar = p > 0.62;
+      const caveGrow = p <= 0.07 ? 0.001 : 0.18 + 0.82 * U.clamp((p - 0.07) / 0.55, 0, 1);
+      const sinkOpen = U.clamp((p - 0.22) / 0.50, 0, 1);
       // 洞的尺度随溶蚀扩大
       const caveCX = x0 + W * 0.50;
       const caveCY = y0 + Depth * (0.60 - 0.01 * e);
-      const caveRX = W * (0.255 + 0.155 * e);
-      const caveRY = Depth * (0.215 + 0.135 * e);
+      const caveRX = W * (0.255 + 0.155 * e) * caveGrow;
+      const caveRY = Depth * (0.215 + 0.135 * e) * caveGrow;
 
       // 洞顶轮廓（不规则）
       const caveTop = [];
@@ -322,6 +331,7 @@
       const riverY = caveCY + caveRY * 0.42;
       const riverH = caveRY * (0.30 + 0.10 * e);
       c.save();
+      if (hasRiver) {
       cavePath(0, 0, 1);
       c.clip();
       // 河床
@@ -347,10 +357,12 @@
         c.fillStyle = 'rgba(150,236,240,' + (0.20 + hash(i * 7) * 0.22) + ')';
         c.fill();
       }
+      }
       c.restore();
 
       /* ---------- 洞内：石钟乳 / 石笋 / 石柱 ---------- */
       c.save();
+      if (hasStal) {
       cavePath(0, 0, 1);
       c.clip();
       const stalN = narrow ? 8 : 12;
@@ -407,10 +419,11 @@
         }
       }
 
+      }
       c.restore();
 
       /* ---------- 洞内：石柱（钟乳石与石笋接上以后成的） ---------- */
-      if (e > 0.28) {
+      if (hasPillar && hasStal) {
         const colN = 3;
         for (let i = 0; i < colN; i++) {
           const cu = 0.22 + i * 0.30 + hash(i * 7.7) * 0.06;
@@ -418,7 +431,7 @@
           const topY2 = caveCY - caveRY * Math.sqrt(Math.max(0.05, 1 - Math.pow((px2 - caveCX) / caveRX, 2))) * 0.92;
           const botY2 = riverY + riverH * 0.10;
           const cwid = 3.4 + hash(i * 4.3) * 2.6;
-          const alpha = U.clamp((e - 0.28) * 2.2, 0, 1);
+          const alpha = U.clamp((p - 0.62) * 4.5, 0, 1);
           c.save();
           c.globalAlpha = alpha;
           // 柱身
@@ -497,9 +510,10 @@
       /* ---------- 天坑 + 地下瀑布 ---------- */
       const sinkU = 0.62, sinkV = 0.50;
       const sinkP = topPt(sinkU, sinkV);
-      const sinkRX = W * (0.090 + 0.060 * e);
+      const sinkRX = W * (0.090 + 0.060 * e) * (0.30 + 0.70 * sinkOpen);
       const sinkRY = sinkRX * 0.56;
 
+      if (hasSink) {
       // 坑口外缘（翻起的土）
       c.beginPath();
       c.ellipse(sinkP.x, sinkP.y, sinkRX * 1.14, sinkRY * 1.14, 0, 0, U.TAU);
@@ -534,6 +548,7 @@
       c.strokeStyle = 'rgba(214,232,180,.50)';
       c.lineWidth = 1.5;
       c.stroke();
+      }
 
       // 洞内天窗（瀑布从那下来）
       const fallX = caveCX - caveRX * 0.42;
@@ -541,7 +556,7 @@
       c.save();
       cavePath(0, 0, 1);
       c.clip();
-      if (raining) {
+      if (raining && hasRiver) {
         const fg = c.createLinearGradient(0, fallTop, 0, riverY);
         fg.addColorStop(0, 'rgba(210,245,255,.30)');
         fg.addColorStop(0.5, 'rgba(180,232,248,.55)');
@@ -706,6 +721,29 @@
       c.fill();
 
       /* ---------- 标签 ---------- */
+      /* ---- 雨滴：降雨时画在画面上方 ---- */
+      if (raining) {
+        c.save();
+        for (let i = 0; i < 70; i++) {
+          const rx2 = (hash(i * 2.7) * w + t * 26) % w;
+          const ry2 = ((hash(i * 5.1) * h) + (t * 240 + i * 37)) % (h * 0.72);
+          const len = 5 + hash(i * 3.3) * 7;
+          c.beginPath();
+          c.moveTo(rx2, ry2);
+          c.lineTo(rx2 - len * 0.28, ry2 + len);
+          c.strokeStyle = 'rgba(170,215,255,' + (0.10 + hash(i * 9.1) * 0.20) + ')';
+          c.lineWidth = 1;
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      /* ---- 阶段 HUD ---- */
+      U.text(c, '演化阶段 ' + Math.round(p * 100) + '%', 18, 24, { size: 11.5, weight: 700, color: '#dbe9ff' });
+      U.text(c, '地上：' + stageNow.sur + '　｜　地下：' + stageNow.und, 18, 42, {
+        size: 10, color: 'rgba(170,196,230,.88)'
+      });
+
       if (showLabels) {
         const pill = (x, y, txt, col, lx, ly) => {
           c.save();
@@ -728,12 +766,17 @@
         };
 
         const pk1 = topPt(0.20, 0.72);
-        pill(pk1.x, pk1.y, narrow ? '峰林' : '峰林 · 峰丛', '#dfe9d2', 16, -18);
-        const sinkLbl = topPt(sinkU, sinkV);
-        pill(sinkLbl.x, sinkLbl.y, '天坑', '#ffd9a8', -46, -18);
-        pill(caveCX - caveRX * 0.5, caveCY - caveRY * 0.55, '石钟乳', '#e8dcc4', -42, -22);
-        pill(caveCX + caveRX * 0.30, caveCY + caveRY * 0.18, '石笋', '#d9cbb0', 44, 18);
-        pill(caveCX + caveRX * 0.02, riverY + riverH * 0.5, '地下河', '#8fe7ef', 18, 26);
+        const pkLab = p < 0.12 ? '溶沟 · 石芽' : p < 0.42 ? '峰丛' : p < 0.80 ? (narrow ? '峰林' : '峰林 · 峰丛') : '孤峰 · 残丘';
+        pill(pk1.x, pk1.y, pkLab, '#dfe9d2', 16, -18);
+        if (hasSink) {
+          const sinkLbl = topPt(sinkU, sinkV);
+          pill(sinkLbl.x, sinkLbl.y, '天坑', '#ffd9a8', -46, -18);
+        }
+        if (hasStal) {
+          pill(caveCX - caveRX * 0.5, caveCY - caveRY * 0.55, '石钟乳', '#e8dcc4', -42, -22);
+          pill(caveCX + caveRX * 0.30, caveCY + caveRY * 0.18, '石笋', '#d9cbb0', 44, 18);
+        }
+        if (hasRiver) pill(caveCX + caveRX * 0.02, riverY + riverH * 0.5, '地下河', '#8fe7ef', 18, 26);
       }
     };
 
@@ -817,7 +860,7 @@
 
     shell.append(U.el('div', 'model-note',
       '两个容易搞反的地方。第一，溶蚀只做减法：雨水溶掉的是岩石，岩石不会自己长回来，' +
-      '所以左边那条「溶蚀量」只会往上涨。看着石峰"变高"是错觉——石峰本身也在降低，只是周围地面被溶得更快，' +
+      '所以进度只会往上涨、不会倒回去。看着石峰"变高"是错觉——石峰本身也在降低，只是周围地面被溶得更快，' +
       '相对就突出成了石芽、石林、峰林；到最后石峰自己也被溶掉，只剩孤峰和残丘。' +
       '第二，地下的石钟乳和石笋反过来，是水里碳酸钙重新沉淀堆上去的，所以它们才是"长"出来的：' +
       '洞顶滴水往下长成石钟乳，水滴到洞底往上长成石笋，两头接上就成石柱。' +
